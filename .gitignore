@@ -20,3 +20,6 @@ htmlcov/
 docs/Delivery Note.pdf
 docs/requirements.jpeg
 docs/stocks.xls
+
+# Local-only assistant instructions
+CLAUDE.md
