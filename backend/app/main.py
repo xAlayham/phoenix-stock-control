@@ -1,14 +1,11 @@
-from typing import Annotated
-
-from fastapi import Depends, FastAPI
+from fastapi import FastAPI
 from sqlalchemy import text
-from sqlalchemy.orm import Session
 
-from app.db import get_session
+from app.api import units
+from app.api.deps import SessionDep
 
 app = FastAPI(title="Phoenix Stock Control")
-
-SessionDep = Annotated[Session, Depends(get_session)]
+app.include_router(units.router)
 
 
 @app.get("/health")
