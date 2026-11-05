@@ -1,0 +1,100 @@
+from fastapi import APIRouter, HTTPException, status
+from sqlalchemy import String, cast, or_, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.api.deps import SessionDep
+from app.api.errors import violated_constraint
+from app.models import Item, Unit
+from app.schemas.items import ItemCreate, ItemRead, ItemUpdate
+
+router = APIRouter(prefix="/items", tags=["items"])
+
+
+def _get_item_or_404(session: Session, item_id: int) -> Item:
+    item = session.get(Item, item_id)
+    if item is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Item not found")
+    return item
+
+
+def _require_unit(session: Session, unit_id: int) -> None:
+    if session.get(Unit, unit_id) is None:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Unit does not exist")
+
+
+def _commit(session: Session) -> None:
+    try:
+        session.commit()
+    except IntegrityError as exc:
+        session.rollback()
+        if violated_constraint(exc) == "uq_items_code":
+            raise HTTPException(
+                status.HTTP_409_CONFLICT, "An item with this code already exists"
+            ) from exc
+        raise
+
+
+@router.get("", response_model=list[ItemRead])
+def list_items(
+    session: SessionDep, q: str | None = None, include_inactive: bool = False
+) -> list[Item]:
+    """Active items by default.
+
+    `q` matches codes that start with it (so "1" finds 1, 10, 12) and names that
+    contain it, case-insensitively.
+    """
+    stmt = select(Item).order_by(Item.code)
+    if not include_inactive:
+        stmt = stmt.where(Item.is_active)
+    if q:
+        stmt = stmt.where(
+            or_(
+                cast(Item.code, String).startswith(q, autoescape=True),
+                Item.name_ar.icontains(q, autoescape=True),
+                Item.name_en.icontains(q, autoescape=True),
+            )
+        )
+    return list(session.scalars(stmt))
+
+
+@router.post("", response_model=ItemRead, status_code=status.HTTP_201_CREATED)
+def create_item(payload: ItemCreate, session: SessionDep) -> Item:
+    _require_unit(session, payload.unit_id)
+    item = Item(**payload.model_dump())
+    session.add(item)
+    _commit(session)
+    return item
+
+
+@router.get("/{item_id}", response_model=ItemRead)
+def get_item(item_id: int, session: SessionDep) -> Item:
+    return _get_item_or_404(session, item_id)
+
+
+@router.patch("/{item_id}", response_model=ItemRead)
+def update_item(item_id: int, payload: ItemUpdate, session: SessionDep) -> Item:
+    item = _get_item_or_404(session, item_id)
+    changes = payload.model_dump(exclude_unset=True)
+    if "unit_id" in changes:
+        _require_unit(session, changes["unit_id"])
+    for field, value in changes.items():
+        setattr(item, field, value)
+    _commit(session)
+    return item
+
+
+@router.post("/{item_id}/deactivate", response_model=ItemRead)
+def deactivate_item(item_id: int, session: SessionDep) -> Item:
+    item = _get_item_or_404(session, item_id)
+    item.is_active = False
+    _commit(session)
+    return item
+
+
+@router.post("/{item_id}/activate", response_model=ItemRead)
+def activate_item(item_id: int, session: SessionDep) -> Item:
+    item = _get_item_or_404(session, item_id)
+    item.is_active = True
+    _commit(session)
+    return item
