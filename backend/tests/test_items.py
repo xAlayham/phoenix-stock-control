@@ -5,30 +5,6 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
 
-@pytest.fixture
-def units(client):
-    """Starting unit ids by code, e.g. units["KG"]."""
-    return {unit["code"]: unit["id"] for unit in client.get("/units").json()}
-
-
-@pytest.fixture
-def create_item(client, units):
-    """Create an item through the API; any field can be overridden."""
-
-    def create(**overrides):
-        payload = {
-            "code": 1,
-            "name_ar": "حمص",
-            "name_en": "Chickpeas",
-            "unit_id": units["KG"],
-        } | overrides
-        response = client.post("/items", json=payload)
-        assert response.status_code == 201, response.text
-        return response.json()
-
-    return create
-
-
 def codes(response):
     return [item["code"] for item in response.json()]
 
