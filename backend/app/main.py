@@ -3,8 +3,10 @@ from sqlalchemy import text
 
 from app.api import items, units
 from app.api.deps import SessionDep
+from app.api.errors import register_error_handlers
 
 app = FastAPI(title="Phoenix Stock Control")
+register_error_handlers(app)
 app.include_router(units.router)
 app.include_router(items.router)
 

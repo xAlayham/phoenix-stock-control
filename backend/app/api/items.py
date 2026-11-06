@@ -1,10 +1,10 @@
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, status
 from sqlalchemy import String, cast, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.deps import SessionDep
-from app.api.errors import violated_constraint
+from app.api.errors import AppError, violated_constraint
 from app.models import Item, Unit
 from app.schemas.items import ItemCreate, ItemRead, ItemUpdate
 
@@ -14,13 +14,15 @@ router = APIRouter(prefix="/items", tags=["items"])
 def _get_item_or_404(session: Session, item_id: int) -> Item:
     item = session.get(Item, item_id)
     if item is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Item not found")
+        raise AppError(status.HTTP_404_NOT_FOUND, "item_not_found", "Item not found")
     return item
 
 
 def _require_unit(session: Session, unit_id: int) -> None:
     if session.get(Unit, unit_id) is None:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Unit does not exist")
+        raise AppError(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "unit_not_found", "Unit does not exist"
+        )
 
 
 def _commit(session: Session) -> None:
@@ -29,8 +31,8 @@ def _commit(session: Session) -> None:
     except IntegrityError as exc:
         session.rollback()
         if violated_constraint(exc) == "uq_items_code":
-            raise HTTPException(
-                status.HTTP_409_CONFLICT, "An item with this code already exists"
+            raise AppError(
+                status.HTTP_409_CONFLICT, "item_code_taken", "An item with this code already exists"
             ) from exc
         raise
 

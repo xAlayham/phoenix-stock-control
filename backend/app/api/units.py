@@ -1,9 +1,9 @@
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from app.api.deps import SessionDep
-from app.api.errors import violated_constraint
+from app.api.errors import AppError, violated_constraint
 from app.models import Unit
 from app.schemas.units import UnitCreate, UnitRead
 
@@ -24,8 +24,8 @@ def create_unit(payload: UnitCreate, session: SessionDep) -> Unit:
     except IntegrityError as exc:
         session.rollback()
         if violated_constraint(exc) == "uq_units_code":
-            raise HTTPException(
-                status.HTTP_409_CONFLICT, "A unit with this code already exists"
+            raise AppError(
+                status.HTTP_409_CONFLICT, "unit_code_taken", "A unit with this code already exists"
             ) from exc
         raise
     return unit

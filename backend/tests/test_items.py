@@ -80,6 +80,7 @@ def test_duplicate_code_is_a_conflict(client, create_item, units):
     )
 
     assert response.status_code == 409
+    assert response.json()["error"]["code"] == "item_code_taken"
 
 
 def test_unknown_unit_is_rejected(client):
@@ -89,6 +90,7 @@ def test_unknown_unit_is_rejected(client):
     )
 
     assert response.status_code == 422
+    assert response.json()["error"]["code"] == "unit_not_found"
 
 
 @pytest.mark.parametrize(
@@ -119,6 +121,9 @@ def test_invalid_item_is_rejected(client, units, bad_fields):
     response = client.post("/items", json=payload)
 
     assert response.status_code == 422
+    error = response.json()["error"]
+    assert error["code"] == "validation_error"
+    assert [field["field"] for field in error["fields"]] == list(bad_fields)
 
 
 def test_database_rejects_negative_min_stock_level(session, units):
@@ -146,7 +151,10 @@ def test_get_item(client, create_item):
 
 
 def test_get_missing_item_is_404(client):
-    assert client.get("/items/999999").status_code == 404
+    response = client.get("/items/999999")
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "item_not_found"
 
 
 def test_list_is_sorted_by_code(client, create_item):
@@ -212,23 +220,37 @@ def test_code_cannot_be_changed(client, create_item):
     response = client.patch(f"/items/{item['id']}", json={"code": 99})
 
     assert response.status_code == 422
+    assert response.json()["error"]["fields"][0] == {
+        "field": "code",
+        "code": "extra_forbidden",
+        "message": "Extra inputs are not permitted",
+    }
     assert client.get(f"/items/{item['id']}").json()["code"] == 1
 
 
 @pytest.mark.parametrize(
-    "bad_fields",
-    [{"name_ar": None}, {"name_en": ""}, {"min_stock_level": "-3"}, {"unit_id": 999_999}],
+    ("bad_fields", "error_code"),
+    [
+        ({"name_ar": None}, "validation_error"),
+        ({"name_en": ""}, "validation_error"),
+        ({"min_stock_level": "-3"}, "validation_error"),
+        ({"unit_id": 999_999}, "unit_not_found"),
+    ],
 )
-def test_invalid_update_is_rejected(client, create_item, bad_fields):
+def test_invalid_update_is_rejected(client, create_item, bad_fields, error_code):
     item = create_item()
 
     response = client.patch(f"/items/{item['id']}", json=bad_fields)
 
     assert response.status_code == 422
+    assert response.json()["error"]["code"] == error_code
 
 
 def test_update_missing_item_is_404(client):
-    assert client.patch("/items/999999", json={"name_en": "X"}).status_code == 404
+    response = client.patch("/items/999999", json={"name_en": "X"})
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "item_not_found"
 
 
 # Deactivating
@@ -257,4 +279,7 @@ def test_deactivated_item_can_still_be_fetched_by_id(client, create_item):
 
 
 def test_deactivate_missing_item_is_404(client):
-    assert client.post("/items/999999/deactivate").status_code == 404
+    response = client.post("/items/999999/deactivate")
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "item_not_found"

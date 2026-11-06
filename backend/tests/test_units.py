@@ -20,9 +20,11 @@ def test_duplicate_unit_code_is_a_conflict(client):
     response = client.post("/units", json={"code": "KG", "name_ar": "كيلو", "name_en": "Kilo"})
 
     assert response.status_code == 409
+    assert response.json()["error"]["code"] == "unit_code_taken"
 
 
 def test_unit_names_are_required(client):
     response = client.post("/units", json={"code": "BAG", "name_ar": "  ", "name_en": "Bag"})
 
     assert response.status_code == 422
+    assert response.json()["error"]["code"] == "validation_error"
