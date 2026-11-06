@@ -79,3 +79,16 @@ class StockRead(BaseModel):
     quantity: Decimal
     total_value: Decimal  # SAR, rounded to 2 decimal places
     average_cost: Decimal | None  # SAR per unit, 4 decimal places; None when there is no stock
+
+
+class MovementRead(StockEntryRead):
+    """A movement and the item's balance just after it."""
+
+    balance_quantity: Decimal
+    balance_value: Decimal  # SAR, rounded to 2 decimal places
+    balance_average_cost: Decimal | None
+
+
+class MovementPage(BaseModel):
+    items: list[MovementRead]
+    next_before_id: int | None  # pass as before_id to get the next (older) page; None at the end

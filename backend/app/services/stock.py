@@ -14,12 +14,13 @@ Every movement goes through `_post`, which follows the same steps:
 These functions flush but don't commit: the caller owns the transaction.
 """
 
+from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal, localcontext
 from zoneinfo import ZoneInfo
 
 from fastapi import status
-from sqlalchemy import exists, select
+from sqlalchemy import exists, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -37,9 +38,15 @@ def business_today() -> date:
 
 def average_cost(balance: ItemBalance | None) -> Decimal | None:
     """Weighted average cost per unit, or None when there is no stock to average."""
-    if balance is None or balance.quantity == 0:
+    if balance is None:
         return None
-    return (balance.total_value / balance.quantity).quantize(COST_PLACES, ROUND_HALF_UP)
+    return average_of(balance.quantity, balance.total_value)
+
+
+def average_of(quantity: Decimal, value: Decimal) -> Decimal | None:
+    if quantity == 0:
+        return None
+    return (value / quantity).quantize(COST_PLACES, ROUND_HALF_UP)
 
 
 def get_balance(session: Session, item_id: int) -> ItemBalance | None:
@@ -213,3 +220,50 @@ def _lock_balance(session: Session, item_id: int) -> ItemBalance:
 
 def _has_movements(session: Session, item_id: int) -> bool:
     return session.scalar(select(exists().where(StockLedgerEntry.item_id == item_id))) is True
+
+
+@dataclass
+class Movement:
+    """A ledger entry plus the item's balance right after it."""
+
+    entry: StockLedgerEntry
+    balance_quantity: Decimal
+    balance_value: Decimal
+
+
+def list_movements(
+    session: Session, item_id: int, limit: int, before_id: int | None = None
+) -> tuple[list[Movement], int | None]:
+    """An item's movements, newest first, `limit` at a time.
+
+    Returns the page and the `before_id` for the next (older) page, or None when
+    there are no more. The balances are running totals in entry order, the same
+    order costs are applied in.
+    """
+    get_item_or_404(session, item_id)
+
+    # The window function sums each entry with every older entry (by id), giving
+    # the balance after it. SQL computes window functions before ORDER BY and
+    # LIMIT, so the totals cover the whole history even though only one page is
+    # returned. Skipping newer entries (id < before_id) is safe: an entry's total
+    # only depends on older ones.
+    stmt = (
+        select(
+            StockLedgerEntry,
+            func.sum(StockLedgerEntry.quantity)
+            .over(order_by=StockLedgerEntry.id)
+            .label("balance_quantity"),
+            func.sum(StockLedgerEntry.value)
+            .over(order_by=StockLedgerEntry.id)
+            .label("balance_value"),
+        )
+        .where(StockLedgerEntry.item_id == item_id)
+        .order_by(StockLedgerEntry.id.desc())
+        .limit(limit + 1)  # one extra row tells us whether an older page exists
+    )
+    if before_id is not None:
+        stmt = stmt.where(StockLedgerEntry.id < before_id)
+    rows = session.execute(stmt).all()
+    page = [Movement(row[0], row.balance_quantity, row.balance_value) for row in rows[:limit]]
+    next_before_id = page[-1].entry.id if len(rows) > limit else None
+    return page, next_before_id

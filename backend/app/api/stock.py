@@ -1,10 +1,18 @@
 from decimal import ROUND_HALF_UP, Decimal
+from typing import Annotated
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Query, status
 
 from app.api.deps import SessionDep
 from app.models import StockLedgerEntry
-from app.schemas.stock import AdjustmentCreate, InboundStockCreate, StockEntryRead, StockRead
+from app.schemas.stock import (
+    AdjustmentCreate,
+    InboundStockCreate,
+    MovementPage,
+    MovementRead,
+    StockEntryRead,
+    StockRead,
+)
 from app.services import stock
 
 router = APIRouter(prefix="/items/{item_id}", tags=["stock"])
@@ -53,4 +61,29 @@ def get_stock(item_id: int, session: SessionDep) -> StockRead:
         quantity=balance.quantity,
         total_value=balance.total_value.quantize(SAR, ROUND_HALF_UP),
         average_cost=stock.average_cost(balance),
+    )
+
+
+@router.get("/movements", response_model=MovementPage)
+def list_movements(
+    item_id: int,
+    session: SessionDep,
+    limit: Annotated[int, Query(ge=1, le=500)] = 50,
+    before_id: int | None = None,
+) -> MovementPage:
+    """Movement history, newest first, each with the balance right after it."""
+    page, next_before_id = stock.list_movements(session, item_id, limit, before_id)
+    return MovementPage(
+        items=[
+            MovementRead(
+                **StockEntryRead.model_validate(movement.entry).model_dump(),
+                balance_quantity=movement.balance_quantity,
+                balance_value=movement.balance_value.quantize(SAR, ROUND_HALF_UP),
+                balance_average_cost=stock.average_of(
+                    movement.balance_quantity, movement.balance_value
+                ),
+            )
+            for movement in page
+        ],
+        next_before_id=next_before_id,
     )
