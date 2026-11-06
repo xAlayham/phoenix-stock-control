@@ -1,0 +1,82 @@
+from typing import Annotated
+
+from fastapi import APIRouter, Query, status
+from sqlalchemy import String, cast, or_, select
+from sqlalchemy.orm import Session
+
+from app.api.deps import SessionDep
+from app.errors import AppError
+from app.models import Customer
+from app.schemas.customers import CustomerCreate, CustomerRead, CustomerUpdate
+
+router = APIRouter(prefix="/customers", tags=["customers"])
+
+
+def _get_customer_or_404(session: Session, customer_id: int) -> Customer:
+    customer = session.get(Customer, customer_id)
+    if customer is None:
+        raise AppError(status.HTTP_404_NOT_FOUND, "customer_not_found", "Customer not found")
+    return customer
+
+
+@router.get("", response_model=list[CustomerRead])
+def list_customers(
+    session: SessionDep,
+    q: str | None = None,
+    include_inactive: bool = False,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> list[Customer]:
+    """Active customers by name. `q` matches codes that start with it, and name,
+    contact person or phone containing it (case-insensitive)."""
+    stmt = select(Customer).order_by(Customer.name, Customer.id).limit(limit).offset(offset)
+    if not include_inactive:
+        stmt = stmt.where(Customer.is_active)
+    if q:
+        stmt = stmt.where(
+            or_(
+                cast(Customer.code, String).startswith(q, autoescape=True),
+                Customer.name.icontains(q, autoescape=True),
+                Customer.contact_person.icontains(q, autoescape=True),
+                Customer.phone.icontains(q, autoescape=True),
+            )
+        )
+    return list(session.scalars(stmt))
+
+
+@router.post("", response_model=CustomerRead, status_code=status.HTTP_201_CREATED)
+def create_customer(payload: CustomerCreate, session: SessionDep) -> Customer:
+    customer = Customer(**payload.model_dump())
+    session.add(customer)
+    session.commit()
+    return customer
+
+
+@router.get("/{customer_id}", response_model=CustomerRead)
+def get_customer(customer_id: int, session: SessionDep) -> Customer:
+    return _get_customer_or_404(session, customer_id)
+
+
+@router.patch("/{customer_id}", response_model=CustomerRead)
+def update_customer(customer_id: int, payload: CustomerUpdate, session: SessionDep) -> Customer:
+    customer = _get_customer_or_404(session, customer_id)
+    for field, value in payload.model_dump(exclude_unset=True).items():
+        setattr(customer, field, value)
+    session.commit()
+    return customer
+
+
+@router.post("/{customer_id}/deactivate", response_model=CustomerRead)
+def deactivate_customer(customer_id: int, session: SessionDep) -> Customer:
+    customer = _get_customer_or_404(session, customer_id)
+    customer.is_active = False
+    session.commit()
+    return customer
+
+
+@router.post("/{customer_id}/activate", response_model=CustomerRead)
+def activate_customer(customer_id: int, session: SessionDep) -> Customer:
+    customer = _get_customer_or_404(session, customer_id)
+    customer.is_active = True
+    session.commit()
+    return customer
