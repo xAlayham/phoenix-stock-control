@@ -4,7 +4,7 @@ from fastapi import APIRouter, status
 
 from app.api.deps import SessionDep
 from app.models import StockLedgerEntry
-from app.schemas.stock import InboundStockCreate, StockEntryRead, StockRead
+from app.schemas.stock import AdjustmentCreate, InboundStockCreate, StockEntryRead, StockRead
 from app.services import stock
 
 router = APIRouter(prefix="/items/{item_id}", tags=["stock"])
@@ -26,6 +26,15 @@ def record_receipt(
     item_id: int, payload: InboundStockCreate, session: SessionDep
 ) -> StockLedgerEntry:
     entry = stock.record_receipt(session, item_id, **payload.model_dump())
+    session.commit()
+    return entry
+
+
+@router.post("/adjustments", response_model=StockEntryRead, status_code=status.HTTP_201_CREATED)
+def record_adjustment(
+    item_id: int, payload: AdjustmentCreate, session: SessionDep
+) -> StockLedgerEntry:
+    entry = stock.record_adjustment(session, item_id, **payload.model_dump())
     session.commit()
     return entry
 

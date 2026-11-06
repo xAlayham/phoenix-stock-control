@@ -4,6 +4,8 @@ These insert raw SQL on purpose: they prove the backstops work when someone
 skips the API, e.g. a bug, a script, or a manual fix in psql.
 """
 
+from decimal import Decimal
+
 import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError, IntegrityError
@@ -16,18 +18,21 @@ def item_id(create_item):
     return create_item()["id"]
 
 
-def insert_entry(session, item_id, entry_type, quantity, unit_cost="1"):
+def insert_entry(session, item_id, entry_type, quantity, unit_cost="1", value=None):
+    if value is None:
+        value = Decimal(quantity) * Decimal(unit_cost)
     session.execute(
         text(
             "INSERT INTO stock_ledger_entries"
-            " (item_id, entry_type, quantity, unit_cost, occurred_on)"
-            " VALUES (:item_id, :entry_type, :quantity, :unit_cost, CURRENT_DATE)"
+            " (item_id, entry_type, quantity, unit_cost, value, occurred_on)"
+            " VALUES (:item_id, :entry_type, :quantity, :unit_cost, :value, CURRENT_DATE)"
         ),
         {
             "item_id": item_id,
             "entry_type": entry_type,
             "quantity": quantity,
             "unit_cost": unit_cost,
+            "value": value,
         },
     )
 
@@ -66,6 +71,12 @@ def test_quantity_sign_must_match_the_type(session, item_id, entry_type, quantit
 def test_unit_cost_cannot_be_negative(session, item_id):
     with pytest.raises(IntegrityError):
         insert_entry(session, item_id, "receipt", 5, unit_cost="-1")
+
+
+@pytest.mark.parametrize(("quantity", "value"), [(5, -10), (-5, 10)])
+def test_value_sign_must_match_the_quantity(session, item_id, quantity, value):
+    with pytest.raises(IntegrityError, match="value_sign_matches_quantity"):
+        insert_entry(session, item_id, "adjustment", quantity, value=value)
 
 
 def test_only_one_opening_entry_per_item(session, item_id):

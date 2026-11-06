@@ -35,10 +35,15 @@ _ENTRY_TYPES_SQL = ", ".join(f"'{t.value}'" for t in EntryType)
 class StockLedgerEntry(Base):
     """One stock movement. Rows are only ever inserted, never updated or deleted.
 
-    `quantity` is signed: positive in, negative out. `unit_cost` is the cost per
-    unit of this movement: the purchase cost for stock coming in, the average
-    cost at that moment for stock going out. So the value of an entry is always
-    quantity * unit_cost, and an item's stock value is the sum of those.
+    `quantity` is signed: positive in, negative out. `value` is what the movement
+    is worth in SAR, with the same sign, and is the source of truth for stock
+    value: an item's total value is exactly SUM(value).
+
+    `unit_cost` is the cost per unit, for display and per-unit profit: the
+    purchase cost for stock coming in, the average cost (rounded to 4 places)
+    for stock going out. For stock in, value = quantity * unit_cost exactly. For
+    stock out, value is the item's exact share of its total value, which can
+    differ from quantity * unit_cost by the rounding of unit_cost.
     """
 
     __tablename__ = "stock_ledger_entries"
@@ -51,6 +56,10 @@ class StockLedgerEntry(Base):
             name="quantity_sign_matches_type",
         ),
         CheckConstraint("unit_cost >= 0", name="unit_cost_non_negative"),
+        CheckConstraint(
+            "(quantity > 0 AND value >= 0) OR (quantity < 0 AND value <= 0)",
+            name="value_sign_matches_quantity",
+        ),
         Index("ix_stock_ledger_entries_item_id_id", "item_id", "id"),
         # At most one opening entry per item, enforced by the database.
         Index(
@@ -66,6 +75,7 @@ class StockLedgerEntry(Base):
     entry_type: Mapped[str] = mapped_column(String(32))
     quantity: Mapped[Decimal] = mapped_column(Numeric(14, 3))
     unit_cost: Mapped[Decimal] = mapped_column(Numeric(14, 4))
+    value: Mapped[Decimal] = mapped_column(Numeric(24, 7))
     occurred_on: Mapped[date] = mapped_column(Date)
     recorded_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
@@ -77,13 +87,14 @@ class ItemBalance(Base):
     """Cached current stock of one item, updated in the same transaction as each entry.
 
     Always rebuildable from the ledger: quantity = SUM(quantity) and
-    total_value = SUM(quantity * unit_cost). It exists for three reasons:
+    total_value = SUM(value). It exists for three reasons:
     reading stock without summing the ledger, a CHECK that quantity never goes
     below zero (a CHECK can't look across rows), and one row per item to lock
     so movements for the same item happen one at a time.
 
     total_value has 7 decimal places so that quantity (3) * unit_cost (4) is
-    stored exactly, with no rounding.
+    stored exactly. When the last unit goes out, the outgoing value is set to
+    exactly the remaining total_value, so an empty item is worth exactly 0.
     """
 
     __tablename__ = "item_balances"

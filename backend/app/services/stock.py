@@ -6,13 +6,16 @@ Every movement goes through `_post`, which follows the same steps:
 2. Lock the item's balance row (SELECT ... FOR UPDATE). Any other transaction
    moving the same item waits here until this one commits or rolls back, so two
    movements can never read the same old balance and overwrite each other.
-3. Insert the ledger entry and update the balance, in the same transaction.
+3. Work out the movement's cost and value from the locked balance. Stock going
+   out is checked against the quantity on hand here, after the lock, so two
+   withdrawals can't both pass the check.
+4. Insert the ledger entry and update the balance, in the same transaction.
 
 These functions flush but don't commit: the caller owns the transaction.
 """
 
 from datetime import date, datetime
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import ROUND_HALF_UP, Decimal, localcontext
 from zoneinfo import ZoneInfo
 
 from fastapi import status
@@ -25,6 +28,7 @@ from app.errors import AppError
 from app.models import EntryType, Item, ItemBalance, StockLedgerEntry
 
 COST_PLACES = Decimal("0.0001")
+VALUE_PLACES = Decimal("0.0000001")  # matches NUMERIC(24, 7)
 
 
 def business_today() -> date:
@@ -73,12 +77,28 @@ def record_receipt(
     return _post(session, item_id, EntryType.RECEIPT, quantity, unit_cost, occurred_on, note)
 
 
+def record_adjustment(
+    session: Session,
+    item_id: int,
+    quantity: Decimal,
+    note: str,
+    unit_cost: Decimal | None = None,
+    occurred_on: date | None = None,
+) -> StockLedgerEntry:
+    """A correction: positive for stock found, negative for stock lost.
+
+    Stock going out leaves at the current average cost. Stock coming in uses
+    `unit_cost` if given, otherwise the current average cost.
+    """
+    return _post(session, item_id, EntryType.ADJUSTMENT, quantity, unit_cost, occurred_on, note)
+
+
 def _post(
     session: Session,
     item_id: int,
     entry_type: EntryType,
     quantity: Decimal,
-    unit_cost: Decimal,
+    unit_cost: Decimal | None,
     occurred_on: date | None,
     note: str | None,
 ) -> StockLedgerEntry:
@@ -98,19 +118,63 @@ def _post(
             "Opening stock can only be an item's first movement",
         )
 
+    if quantity > 0:
+        unit_cost, value = _incoming(balance, quantity, unit_cost)
+    else:
+        unit_cost, value = _outgoing(balance, quantity)
+
     entry = StockLedgerEntry(
         item_id=item_id,
         entry_type=entry_type,
         quantity=quantity,
         unit_cost=unit_cost,
+        value=value,
         occurred_on=occurred_on,
         note=note,
     )
     session.add(entry)
     balance.quantity += quantity
-    balance.total_value += quantity * unit_cost
+    balance.total_value += value
     session.flush()
     return entry
+
+
+def _incoming(
+    balance: ItemBalance, quantity: Decimal, unit_cost: Decimal | None
+) -> tuple[Decimal, Decimal]:
+    """Cost and value of stock coming in. Without a given cost, use the average."""
+    if unit_cost is None:
+        unit_cost = average_cost(balance)
+        if unit_cost is None:
+            raise AppError(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                "unit_cost_required",
+                "A unit cost is needed when the item has no stock to take the average from",
+            )
+    return unit_cost, quantity * unit_cost  # exact: 3 + 4 decimal places fit in 7
+
+
+def _outgoing(balance: ItemBalance, quantity: Decimal) -> tuple[Decimal, Decimal]:
+    """Cost and value of stock going out (quantity is negative), at the average cost."""
+    remaining = balance.quantity + quantity
+    if remaining < 0:
+        raise AppError(
+            status.HTTP_409_CONFLICT,
+            "insufficient_stock",
+            f"Only {balance.quantity} in stock, can't take out {-quantity}",
+        )
+    unit_cost = average_cost(balance)
+    assert unit_cost is not None  # balance.quantity > 0, or remaining would be negative
+    if remaining == 0:
+        # The last of the stock takes all the value that is left, so an empty item
+        # is worth exactly 0 and no rounding leftovers build up.
+        return unit_cost, -balance.total_value
+    # The exact share of the total value. With enough precision for the largest
+    # NUMERIC values, then rounded once to the column's 7 decimal places.
+    with localcontext() as ctx:
+        ctx.prec = 60
+        share = balance.total_value * quantity / balance.quantity
+    return unit_cost, share.quantize(VALUE_PLACES, ROUND_HALF_UP)
 
 
 def _check_date(occurred_on: date | None) -> date:

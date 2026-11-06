@@ -26,6 +26,21 @@ def receive(client, item_id, quantity, unit_cost, **extra):
     )
 
 
+def adjust(client, item_id, quantity, note="Stock count", **extra):
+    return client.post(
+        f"/items/{item_id}/adjustments", json={"quantity": quantity, "note": note} | extra
+    )
+
+
+def ledger_totals(session, item_id):
+    """(quantity, value) summed straight from the ledger, for checking the cached balance."""
+    return session.execute(
+        select(func.sum(StockLedgerEntry.quantity), func.sum(StockLedgerEntry.value)).where(
+            StockLedgerEntry.item_id == item_id
+        )
+    ).one()
+
+
 def stock_of(client, item_id):
     response = client.get(f"/items/{item_id}/stock")
     assert response.status_code == 200, response.text
@@ -135,19 +150,14 @@ def test_free_stock_lowers_the_average(client, item):
 
 
 def test_stored_value_is_exactly_the_sum_of_the_ledger(client, session, item):
-    """total_value is never rounded, so the cached balance can always be checked."""
+    """The cached balance always equals the ledger, to the last decimal place."""
     for quantity, unit_cost in [("12.345", "3.3333"), ("0.001", "9999.9999"), ("7", "0.0001")]:
         assert receive(client, item["id"], quantity, unit_cost).status_code == 201
+    for quantity in ["-3.333", "-0.001", "5", "-7.1"]:
+        assert adjust(client, item["id"], quantity).status_code == 201
 
     balance = session.get(ItemBalance, item["id"])
-    ledger_quantity, ledger_value = session.execute(
-        select(
-            func.sum(StockLedgerEntry.quantity),
-            func.sum(StockLedgerEntry.quantity * StockLedgerEntry.unit_cost),
-        ).where(StockLedgerEntry.item_id == item["id"])
-    ).one()
-    assert balance.quantity == ledger_quantity
-    assert balance.total_value == ledger_value
+    assert (balance.quantity, balance.total_value) == ledger_totals(session, item["id"])
 
 
 # Validation
@@ -241,3 +251,158 @@ def test_note_is_stored_without_surrounding_whitespace(client, item):
     response = receive(client, item["id"], "10", "5", note="  Supplier: Al Noor  ")
 
     assert response.json()["note"] == "Supplier: Al Noor"
+
+
+# Adjustments
+
+
+def test_worked_example_from_the_ledger_design(client, item):
+    """Cumin, docs/design/ledger.md steps 1-4, with adjustments standing in for deliveries."""
+    opening(client, item["id"], "200", "10.00")
+
+    out = adjust(client, item["id"], "-50").json()
+    assert Decimal(out["unit_cost"]) == 10
+    assert stock_of(client, item["id"]) == {
+        "quantity": 150,
+        "total_value": 1500,
+        "average_cost": 10,
+    }
+
+    receive(client, item["id"], "100", "13.00")
+    assert stock_of(client, item["id"]) == {
+        "quantity": 250,
+        "total_value": 2800,
+        "average_cost": Decimal("11.2"),
+    }
+
+    out = adjust(client, item["id"], "-100").json()
+    assert Decimal(out["unit_cost"]) == Decimal("11.2")
+    assert Decimal(out["value"]) == -1120
+    assert stock_of(client, item["id"]) == {
+        "quantity": 150,
+        "total_value": 1680,
+        "average_cost": Decimal("11.2"),
+    }
+
+
+def test_stock_out_keeps_the_average_cost(client, item):
+    receive(client, item["id"], "450", "4.8889")
+
+    adjust(client, item["id"], "-123.456")
+
+    assert stock_of(client, item["id"])["average_cost"] == Decimal("4.8889")
+
+
+def test_stock_cannot_go_below_zero(client, session, item):
+    receive(client, item["id"], "10", "5")
+
+    response = adjust(client, item["id"], "-10.001")
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "insufficient_stock"
+    assert stock_of(client, item["id"])["quantity"] == 10
+    assert session.scalar(select(func.count()).where(StockLedgerEntry.item_id == item["id"])) == 1
+
+
+def test_stock_out_with_no_stock_is_refused(client, item):
+    response = adjust(client, item["id"], "-1")
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "insufficient_stock"
+
+
+def test_taking_out_everything_leaves_exactly_zero_value(client, session, item):
+    """3 kg for 10 SAR: 3.3333... per kg. Rounding must not leave value with no stock."""
+    receive(client, item["id"], "3", "3.3333")
+    receive(client, item["id"], "0.001", "1")  # makes the average a long fraction
+
+    adjust(client, item["id"], "-1")
+    adjust(client, item["id"], "-1")
+    adjust(client, item["id"], "-1.001")
+
+    balance = session.get(ItemBalance, item["id"])
+    assert balance.quantity == 0
+    assert balance.total_value == 0
+    assert stock_of(client, item["id"])["average_cost"] is None
+    assert ledger_totals(session, item["id"]) == (0, 0)
+
+
+def test_stock_in_adjustment_uses_the_average_cost_by_default(client, item):
+    receive(client, item["id"], "100", "4")
+    receive(client, item["id"], "100", "6")
+
+    response = adjust(client, item["id"], "10", note="Found a sack behind the shelf")
+
+    assert response.status_code == 201
+    assert Decimal(response.json()["unit_cost"]) == 5
+    assert stock_of(client, item["id"]) == {
+        "quantity": 210,
+        "total_value": 1050,
+        "average_cost": 5,
+    }
+
+
+def test_stock_in_adjustment_with_its_own_cost(client, item):
+    receive(client, item["id"], "100", "4")
+
+    adjust(client, item["id"], "100", unit_cost="6")
+
+    assert stock_of(client, item["id"])["average_cost"] == 5
+
+
+def test_stock_in_adjustment_without_stock_needs_a_cost(client, item):
+    response = adjust(client, item["id"], "10")
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "unit_cost_required"
+
+
+def test_stock_in_adjustment_without_stock_with_a_cost(client, item):
+    response = adjust(client, item["id"], "10", unit_cost="2.5")
+
+    assert response.status_code == 201
+    assert stock_of(client, item["id"])["total_value"] == 25
+
+
+@pytest.mark.parametrize(
+    ("payload", "field"),
+    [
+        ({"quantity": "0", "note": "x"}, "quantity"),
+        ({"quantity": "1.2345", "note": "x"}, "quantity"),
+        ({"quantity": "-5"}, "note"),  # a reason is required
+        ({"quantity": "-5", "note": "   "}, "note"),
+        ({"quantity": "-5", "note": "x", "unit_cost": "3"}, "unit_cost"),  # out uses the average
+        ({"quantity": "5", "note": "x", "unit_cost": "-3"}, "unit_cost"),
+    ],
+)
+def test_invalid_adjustment_is_rejected(client, item, payload, field):
+    response = client.post(f"/items/{item['id']}/adjustments", json=payload)
+
+    assert response.status_code == 422
+    assert [f["field"] for f in response.json()["error"]["fields"]] == [field]
+
+
+def test_adjustment_for_missing_item_is_404(client):
+    response = adjust(client, 999_999, "-1")
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "item_not_found"
+
+
+def test_adjustment_for_inactive_item_is_rejected(client, item):
+    receive(client, item["id"], "10", "5")
+    client.post(f"/items/{item['id']}/deactivate")
+
+    response = adjust(client, item["id"], "-1")
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "item_inactive"
+
+
+def test_adjustment_records_its_reason(client, item):
+    receive(client, item["id"], "10", "5")
+
+    entry = adjust(client, item["id"], "-2", note="  Torn sack  ").json()
+
+    assert entry["entry_type"] == "adjustment"
+    assert entry["note"] == "Torn sack"

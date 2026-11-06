@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.errors import AppError
 from app.models import Item, ItemBalance, StockLedgerEntry, Unit
-from app.services.stock import record_opening_stock, record_receipt
+from app.services.stock import record_adjustment, record_opening_stock, record_receipt
 
 
 @pytest.fixture
@@ -100,3 +100,28 @@ def test_parallel_opening_stock_is_recorded_once(new_session, item_id):
     assert sorted(outcomes) == ["opening_stock_not_allowed"] * (workers - 1) + ["recorded"]
     with new_session() as session:
         assert session.get(ItemBalance, item_id).quantity == 100
+
+
+def test_parallel_withdrawals_never_oversell(new_session, item_id):
+    """100 kg in stock, 20 people each take 10 kg at once: exactly 10 succeed."""
+    workers = 20
+    with new_session() as session:
+        record_receipt(session, item_id, Decimal("100"), Decimal("3"))
+        session.commit()
+    outcomes: list[str] = []
+
+    def withdraw(worker: int) -> None:
+        with new_session() as session:
+            try:
+                record_adjustment(session, item_id, Decimal("-10"), note=f"worker {worker}")
+                session.commit()
+                outcomes.append("taken")
+            except Exception as exc:  # noqa: BLE001 - recording which error each worker got
+                outcomes.append(exc.code if isinstance(exc, AppError) else type(exc).__name__)
+
+    run_in_parallel(workers, withdraw)
+
+    assert sorted(outcomes) == ["insufficient_stock"] * 10 + ["taken"] * 10
+    with new_session() as session:
+        balance = session.get(ItemBalance, item_id)
+        assert (balance.quantity, balance.total_value) == (0, 0)
