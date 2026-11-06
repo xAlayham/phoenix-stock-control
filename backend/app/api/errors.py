@@ -14,15 +14,9 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from app.errors import AppError
 
-class AppError(Exception):
-    """Raise from an endpoint to return a coded error."""
-
-    def __init__(self, status_code: int, code: str, message: str) -> None:
-        super().__init__(message)
-        self.status_code = status_code
-        self.code = code
-        self.message = message
+__all__ = ["AppError", "register_error_handlers", "violated_constraint"]
 
 
 def violated_constraint(exc: IntegrityError) -> str | None:
