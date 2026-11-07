@@ -12,8 +12,67 @@
     "notFound": "Page not found.",
     "backHome": "Back to items"
   },
+  "common": {
+    "save": "Save",
+    "cancel": "Cancel",
+    "search": "Search",
+    "retry": "Try again",
+    "actions": "Actions",
+    "edit": "Edit",
+    "deactivate": "Deactivate",
+    "activate": "Activate",
+    "inactive": "Inactive",
+    "showInactive": "Show inactive"
+  },
+  "items": {
+    "new": "New item",
+    "editTitle": "Edit item {{code}}",
+    "searchPlaceholder": "Code or name",
+    "empty": "No items yet. Add your first item.",
+    "noMatches": "No items match your search.",
+    "lowStock": "Low stock",
+    "created": "Item {{code}} created",
+    "updated": "Item {{code}} saved",
+    "deactivated": "Item {{code}} deactivated",
+    "activated": "Item {{code}} activated",
+    "columns": {
+      "code": "Code",
+      "name": "Name",
+      "stock": "Stock",
+      "minimum": "Minimum",
+      "averageCost": "Avg. cost (SAR)"
+    },
+    "fields": {
+      "code": "Code",
+      "codeHint": "The serial number printed on delivery notes. Can't be changed later.",
+      "nameAr": "Name (Arabic)",
+      "nameEn": "Name (English)",
+      "unit": "Unit",
+      "minStockLevel": "Minimum stock",
+      "minStockLevelHint": "The item is flagged as low stock below this quantity. 0 turns it off."
+    }
+  },
+  "validation": {
+    "required": "Required",
+    "positiveWholeNumber": "Must be a whole number above 0",
+    "notNegative": "Can't be negative"
+  },
   "errors": {
     "network": "Can't reach the server. Is the backend running?",
-    "unknown": "Something went wrong."
+    "unknown": "Something went wrong.",
+    "codes": {
+      "item_code_taken": "An item with this code already exists",
+      "item_not_found": "This item no longer exists",
+      "unit_not_found": "This unit no longer exists",
+      "validation_error": "Some fields are not valid"
+    },
+    "fields": {
+      "invalid": "Not a valid value",
+      "missing": "Required",
+      "string_too_short": "Required",
+      "greater_than": "Must be above 0",
+      "greater_than_equal": "Can't be negative",
+      "decimal_max_places": "Too many decimal places"
+    }
   }
 }

@@ -259,3 +259,50 @@ def test_deactivate_missing_item_is_404(client):
 
     assert response.status_code == 404
     assert response.json()["error"]["code"] == "item_not_found"
+
+
+# Stock in the list
+
+
+def stock_row(client, code):
+    [row] = [item for item in client.get("/items").json() if item["code"] == code]
+    return row
+
+
+def test_list_includes_zero_stock_for_items_that_never_moved(client, create_item):
+    create_item(code=1, min_stock_level="0")
+
+    row = stock_row(client, 1)
+
+    assert Decimal(row["stock_quantity"]) == 0
+    assert row["average_cost"] is None
+    assert row["is_low_stock"] is False  # minimum 0: never low
+
+
+def test_list_includes_stock_and_average_cost(client, create_item):
+    item = create_item(code=1)
+    client.post(f"/items/{item['id']}/receipts", json={"quantity": "100", "unit_cost": "4"})
+    client.post(f"/items/{item['id']}/receipts", json={"quantity": "300", "unit_cost": "5"})
+
+    row = stock_row(client, 1)
+
+    assert Decimal(row["stock_quantity"]) == 400
+    assert Decimal(row["average_cost"]) == Decimal("4.75")
+
+
+@pytest.mark.parametrize(
+    ("stock", "minimum", "low"),
+    [("39.999", "40", True), ("40", "40", False), ("41", "40", False), ("0", "0", False)],
+)
+def test_low_stock_means_below_the_minimum(client, create_item, stock, minimum, low):
+    item = create_item(code=1, min_stock_level=minimum)
+    if Decimal(stock) > 0:
+        client.post(f"/items/{item['id']}/receipts", json={"quantity": stock, "unit_cost": "1"})
+
+    assert stock_row(client, 1)["is_low_stock"] is low
+
+
+def test_item_with_no_stock_and_a_minimum_is_low(client, create_item):
+    create_item(code=1, min_stock_level="10")
+
+    assert stock_row(client, 1)["is_low_stock"] is True

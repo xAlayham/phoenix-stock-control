@@ -2,7 +2,7 @@ import '@testing-library/jest-dom/vitest'
 import '../i18n'
 
 import { cleanup } from '@testing-library/react'
-import { afterEach, beforeEach } from 'vitest'
+import { afterEach, beforeEach, vi } from 'vitest'
 
 import { setLanguage } from '../i18n'
 
@@ -31,4 +31,7 @@ beforeEach(async () => {
   await setLanguage('en')
 })
 
-afterEach(() => cleanup())
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})

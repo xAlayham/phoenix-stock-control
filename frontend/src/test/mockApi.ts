@@ -1,0 +1,47 @@
+import { vi } from 'vitest'
+
+export interface ApiCall {
+  method: string
+  path: string
+  query: Record<string, string>
+  body: unknown
+}
+
+type Reply = [status: number, body: unknown]
+type Handler = (call: ApiCall) => Reply | Promise<Reply>
+
+/**
+ * Replace fetch with a fake backend for one test. Routes are "METHOD /path",
+ * where the path may use :id for one segment, e.g. "PATCH /items/:id".
+ * Unmatched requests fail the test loudly. Every call is recorded in `calls`.
+ */
+export function mockApi(routes: Record<string, Handler | Reply>) {
+  const calls: ApiCall[] = []
+  const compiled = Object.entries(routes).map(([route, handler]) => {
+    const [method, pattern] = route.split(' ')
+    const regex = new RegExp(`^${pattern.replace(/:\w+/g, '[^/]+')}$`)
+    return { method, regex, handler }
+  })
+
+  const fetch = vi.fn(async (input: string, init?: RequestInit) => {
+    const url = new URL(input, 'http://localhost')
+    const call: ApiCall = {
+      method: init?.method ?? 'GET',
+      path: url.pathname.replace(/^\/api/, ''),
+      query: Object.fromEntries(url.searchParams),
+      body: init?.body ? JSON.parse(String(init.body)) : undefined,
+    }
+    calls.push(call)
+    const route = compiled.find((r) => r.method === call.method && r.regex.test(call.path))
+    if (!route) throw new Error(`Unexpected API call: ${call.method} ${call.path}`)
+    const [status, body] =
+      typeof route.handler === 'function' ? await route.handler(call) : route.handler
+    return new Response(JSON.stringify(body), { status })
+  })
+  vi.stubGlobal('fetch', fetch)
+  return { calls }
+}
+
+export function apiError(status: number, code: string, fields: unknown[] = []): Reply {
+  return [status, { error: { code, message: code, ...(fields.length ? { fields } : {}) } }]
+}

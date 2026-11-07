@@ -1,10 +1,15 @@
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 
+import { mockApi } from '../test/mockApi'
 import { renderApp } from '../test/render'
 
 describe('app shell', () => {
+  beforeEach(() => {
+    mockApi({ 'GET /items': [200, []] })
+  })
+
   it('opens on the items page', async () => {
     const { router } = renderApp('/')
 

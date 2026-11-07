@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from fastapi import APIRouter, status
 from sqlalchemy import String, cast, or_, select
 from sqlalchemy.exc import IntegrityError
@@ -5,8 +7,9 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import SessionDep
 from app.api.errors import AppError, violated_constraint
-from app.models import Item, Unit
-from app.schemas.items import ItemCreate, ItemRead, ItemUpdate
+from app.models import Item, ItemBalance, Unit
+from app.schemas.items import ItemCreate, ItemRead, ItemUpdate, ItemWithStockRead
+from app.services.stock import average_cost
 
 router = APIRouter(prefix="/items", tags=["items"])
 
@@ -37,16 +40,22 @@ def _commit(session: Session) -> None:
         raise
 
 
-@router.get("", response_model=list[ItemRead])
+@router.get("", response_model=list[ItemWithStockRead])
 def list_items(
     session: SessionDep, q: str | None = None, include_inactive: bool = False
-) -> list[Item]:
-    """Active items by default.
+) -> list[ItemWithStockRead]:
+    """Active items by default, each with its current stock.
 
     `q` matches codes that start with it (so "1" finds 1, 10, 12) and names that
     contain it, case-insensitively.
     """
-    stmt = select(Item).order_by(Item.code)
+    # One query for items and their stock. Items that never moved have no
+    # balance row yet (outer join gives None), which means zero stock.
+    stmt = (
+        select(Item, ItemBalance)
+        .outerjoin(ItemBalance, ItemBalance.item_id == Item.id)
+        .order_by(Item.code)
+    )
     if not include_inactive:
         stmt = stmt.where(Item.is_active)
     if q:
@@ -57,7 +66,17 @@ def list_items(
                 Item.name_en.icontains(q, autoescape=True),
             )
         )
-    return list(session.scalars(stmt))
+    return [_with_stock(item, balance) for item, balance in session.execute(stmt)]
+
+
+def _with_stock(item: Item, balance: ItemBalance | None) -> ItemWithStockRead:
+    quantity = balance.quantity if balance is not None else Decimal("0")
+    return ItemWithStockRead(
+        **ItemRead.model_validate(item).model_dump(),
+        stock_quantity=quantity,
+        average_cost=average_cost(balance),
+        is_low_stock=quantity < item.min_stock_level,
+    )
 
 
 @router.post("", response_model=ItemRead, status_code=status.HTTP_201_CREATED)

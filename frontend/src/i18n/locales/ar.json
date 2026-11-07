@@ -12,8 +12,67 @@
     "notFound": "الصفحة غير موجودة.",
     "backHome": "العودة إلى الأصناف"
   },
+  "common": {
+    "save": "حفظ",
+    "cancel": "إلغاء",
+    "search": "بحث",
+    "retry": "إعادة المحاولة",
+    "actions": "إجراءات",
+    "edit": "تعديل",
+    "deactivate": "إيقاف",
+    "activate": "تفعيل",
+    "inactive": "موقوف",
+    "showInactive": "إظهار الموقوفة"
+  },
+  "items": {
+    "new": "صنف جديد",
+    "editTitle": "تعديل الصنف {{code}}",
+    "searchPlaceholder": "الرقم أو الاسم",
+    "empty": "لا توجد أصناف بعد. أضف أول صنف.",
+    "noMatches": "لا توجد أصناف مطابقة للبحث.",
+    "lowStock": "مخزون منخفض",
+    "created": "تم إنشاء الصنف {{code}}",
+    "updated": "تم حفظ الصنف {{code}}",
+    "deactivated": "تم إيقاف الصنف {{code}}",
+    "activated": "تم تفعيل الصنف {{code}}",
+    "columns": {
+      "code": "الرقم",
+      "name": "الاسم",
+      "stock": "المخزون",
+      "minimum": "الحد الأدنى",
+      "averageCost": "متوسط التكلفة (ريال)"
+    },
+    "fields": {
+      "code": "الرقم",
+      "codeHint": "الرقم التسلسلي المطبوع على سندات التسليم. لا يمكن تغييره لاحقًا.",
+      "nameAr": "الاسم (عربي)",
+      "nameEn": "الاسم (إنجليزي)",
+      "unit": "الوحدة",
+      "minStockLevel": "الحد الأدنى للمخزون",
+      "minStockLevelHint": "يظهر الصنف كمخزون منخفض تحت هذه الكمية. صفر يلغي التنبيه."
+    }
+  },
+  "validation": {
+    "required": "مطلوب",
+    "positiveWholeNumber": "يجب أن يكون عددًا صحيحًا أكبر من صفر",
+    "notNegative": "لا يمكن أن يكون سالبًا"
+  },
   "errors": {
     "network": "تعذّر الاتصال بالخادم. هل الخادم يعمل؟",
-    "unknown": "حدث خطأ ما."
+    "unknown": "حدث خطأ ما.",
+    "codes": {
+      "item_code_taken": "يوجد صنف بهذا الرقم مسبقًا",
+      "item_not_found": "هذا الصنف لم يعد موجودًا",
+      "unit_not_found": "هذه الوحدة لم تعد موجودة",
+      "validation_error": "بعض الحقول غير صحيحة"
+    },
+    "fields": {
+      "invalid": "قيمة غير صحيحة",
+      "missing": "مطلوب",
+      "string_too_short": "مطلوب",
+      "greater_than": "يجب أن يكون أكبر من صفر",
+      "greater_than_equal": "لا يمكن أن يكون سالبًا",
+      "decimal_max_places": "عدد كبير من المنازل العشرية"
+    }
   }
 }

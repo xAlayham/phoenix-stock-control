@@ -50,3 +50,11 @@ class ItemRead(BaseModel):
     is_active: bool
     created_at: datetime
     updated_at: datetime
+
+
+class ItemWithStockRead(ItemRead):
+    """An item plus its current stock, for lists that show both."""
+
+    stock_quantity: Decimal
+    average_cost: Decimal | None  # SAR per unit, 4 decimal places; None when there is no stock
+    is_low_stock: bool  # stock is below min_stock_level
