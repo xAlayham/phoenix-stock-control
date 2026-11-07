@@ -57,7 +57,3 @@ alembic revision --autogenerate -m "add items"   # after changing models
 alembic upgrade head
 alembic downgrade -1
 ```
-
-## How we work
-
-Every change goes through a pull request: one ticket (GitHub issue), one branch, one PR. Tests are written first; CI must pass before merging.
