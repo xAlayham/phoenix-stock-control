@@ -2,7 +2,7 @@ import '@testing-library/jest-dom/vitest'
 import '../i18n'
 
 import { cleanup } from '@testing-library/react'
-import { afterEach, beforeEach } from 'vitest'
+import { afterEach, beforeEach, vi } from 'vitest'
 
 import { setLanguage } from '../i18n'
 
@@ -25,10 +25,20 @@ globalThis.ResizeObserver ??= class {
   disconnect() {}
 }
 
+// Mantine's auto-growing Textarea listens for web fonts loading.
+if (!('fonts' in document)) {
+  Object.defineProperty(document, 'fonts', {
+    value: { addEventListener: () => {}, removeEventListener: () => {} },
+  })
+}
+
 // Every test starts in English, whatever the previous test switched to.
 beforeEach(async () => {
   localStorage.clear()
   await setLanguage('en')
 })
 
-afterEach(() => cleanup())
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})

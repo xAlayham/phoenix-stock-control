@@ -12,8 +12,135 @@
     "notFound": "الصفحة غير موجودة.",
     "backHome": "العودة إلى الأصناف"
   },
+  "common": {
+    "save": "حفظ",
+    "cancel": "إلغاء",
+    "search": "بحث",
+    "retry": "إعادة المحاولة",
+    "actions": "إجراءات",
+    "edit": "تعديل",
+    "deactivate": "إيقاف",
+    "activate": "تفعيل",
+    "inactive": "موقوف",
+    "showInactive": "إظهار الموقوفة",
+    "back": "رجوع",
+    "loadMore": "تحميل المزيد",
+    "optional": "اختياري"
+  },
+  "items": {
+    "new": "صنف جديد",
+    "editTitle": "تعديل الصنف {{code}}",
+    "searchPlaceholder": "الرقم أو الاسم",
+    "empty": "لا توجد أصناف بعد. أضف أول صنف.",
+    "noMatches": "لا توجد أصناف مطابقة للبحث.",
+    "lowStock": "مخزون منخفض",
+    "created": "تم إنشاء الصنف {{code}}",
+    "updated": "تم حفظ الصنف {{code}}",
+    "deactivated": "تم إيقاف الصنف {{code}}",
+    "activated": "تم تفعيل الصنف {{code}}",
+    "columns": {
+      "code": "الرقم",
+      "name": "الاسم",
+      "stock": "المخزون",
+      "minimum": "الحد الأدنى",
+      "averageCost": "متوسط التكلفة (ريال)"
+    },
+    "fields": {
+      "code": "الرقم",
+      "codeHint": "الرقم التسلسلي المطبوع على سندات التسليم. لا يمكن تغييره لاحقًا.",
+      "nameAr": "الاسم (عربي)",
+      "nameEn": "الاسم (إنجليزي)",
+      "unit": "الوحدة",
+      "minStockLevel": "الحد الأدنى للمخزون",
+      "minStockLevelHint": "يظهر الصنف كمخزون منخفض تحت هذه الكمية. صفر يلغي التنبيه."
+    }
+  },
+  "validation": {
+    "required": "مطلوب",
+    "positiveWholeNumber": "يجب أن يكون عددًا صحيحًا أكبر من صفر",
+    "notNegative": "لا يمكن أن يكون سالبًا",
+    "positive": "يجب أن يكون أكبر من صفر"
+  },
   "errors": {
     "network": "تعذّر الاتصال بالخادم. هل الخادم يعمل؟",
-    "unknown": "حدث خطأ ما."
+    "unknown": "حدث خطأ ما.",
+    "codes": {
+      "item_code_taken": "يوجد صنف بهذا الرقم مسبقًا",
+      "item_not_found": "هذا الصنف لم يعد موجودًا",
+      "unit_not_found": "هذه الوحدة لم تعد موجودة",
+      "validation_error": "بعض الحقول غير صحيحة",
+      "insufficient_stock": "المخزون غير كافٍ",
+      "opening_stock_not_allowed": "الرصيد الافتتاحي يجب أن يكون أول حركة",
+      "unit_cost_required": "أدخل التكلفة: لا يوجد مخزون لحساب المتوسط منه",
+      "date_in_future": "لا يمكن أن يكون التاريخ في المستقبل",
+      "item_inactive": "هذا الصنف موقوف"
+    },
+    "fields": {
+      "invalid": "قيمة غير صحيحة",
+      "missing": "مطلوب",
+      "string_too_short": "مطلوب",
+      "greater_than": "يجب أن يكون أكبر من صفر",
+      "greater_than_equal": "لا يمكن أن يكون سالبًا",
+      "decimal_max_places": "عدد كبير من المنازل العشرية"
+    }
+  },
+  "item": {
+    "notFound": "هذا الصنف غير موجود.",
+    "stats": {
+      "stock": "المخزون",
+      "averageCost": "متوسط التكلفة",
+      "value": "قيمة المخزون",
+      "minimum": "الحد الأدنى"
+    },
+    "sar": "ريال",
+    "inactiveNote": "هذا الصنف موقوف، لذلك لا يمكن تحريك مخزونه. فعّله لتسجيل الحركات.",
+    "actions": {
+      "receive": "استلام مخزون",
+      "adjust": "تعديل المخزون",
+      "opening": "رصيد افتتاحي"
+    },
+    "history": "سجل الحركات",
+    "noMovements": "لا توجد حركات بعد. سجّل الرصيد الافتتاحي للبدء.",
+    "columns": {
+      "date": "التاريخ",
+      "type": "النوع",
+      "quantity": "الكمية",
+      "unitCost": "تكلفة الوحدة",
+      "value": "القيمة",
+      "balance": "الرصيد",
+      "averageAfter": "المتوسط بعدها",
+      "note": "ملاحظة"
+    },
+    "types": {
+      "opening": "رصيد افتتاحي",
+      "receipt": "استلام",
+      "adjustment": "تعديل",
+      "delivery": "تسليم",
+      "delivery_reversal": "إلغاء تسليم"
+    }
+  },
+  "movement": {
+    "titles": {
+      "opening": "رصيد افتتاحي",
+      "receipt": "استلام مخزون",
+      "adjustment": "تعديل المخزون"
+    },
+    "direction": {
+      "out": "إخراج مخزون",
+      "in": "إضافة مخزون"
+    },
+    "fields": {
+      "quantity": "الكمية ({{unit}})",
+      "unitCost": "تكلفة الوحدة (ريال)",
+      "unitCostAdjustHint": "اتركه فارغًا لاستخدام متوسط التكلفة الحالي.",
+      "date": "التاريخ",
+      "dateHint": "اتركه تاريخ اليوم إلا إذا حدثت الحركة سابقًا.",
+      "note": "ملاحظة",
+      "reason": "السبب",
+      "reasonHint": "سبب تغيّر المخزون، مثل كيس ممزق أو جرد."
+    },
+    "openingHint": "المخزون الذي يبدأ به الصنف. يُسجَّل مرة واحدة فقط قبل أي حركة أخرى.",
+    "saved": "تم تسجيل الحركة",
+    "available": "المتوفر: {{quantity}} {{unit}}"
   }
 }
