@@ -22,6 +22,23 @@ uvicorn app.main:app --reload # http://localhost:8000/docs
 
 `python -m app.seed --reset` wipes items, stock and customers and seeds again. It refuses to run when `ENVIRONMENT=production`.
 
+## Frontend
+
+Needs Node 24. Run the backend first (above), then:
+
+```bash
+cd frontend
+npm install
+npm run dev                   # http://localhost:5173
+```
+
+The dev server forwards `/api/...` to the backend on port 8000.
+
+```bash
+npm test                      # unit and component tests
+npm run lint && npm run typecheck
+```
+
 ## Tests and lint
 
 ```bash
