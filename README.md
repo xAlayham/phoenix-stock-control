@@ -16,8 +16,11 @@ source .venv/bin/activate
 pip install -e ".[dev]"
 
 alembic upgrade head          # apply migrations to the dev database
+python -m app.seed            # optional: sample items, stock and customers
 uvicorn app.main:app --reload # http://localhost:8000/docs
 ```
+
+`python -m app.seed --reset` wipes items, stock and customers and seeds again. It refuses to run when `ENVIRONMENT=production`.
 
 ## Tests and lint
 
