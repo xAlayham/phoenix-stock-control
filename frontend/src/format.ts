@@ -36,3 +36,34 @@ export function formatMoney(value: string): string {
 export function formatCost(value: string | null): string {
   return value === null ? '—' : format(value, 2, 4)
 }
+
+const dateFormatters = new Map<string, Intl.DateTimeFormat>()
+
+/**
+ * A date-only string ("2026-11-07") as "07 Nov 2026", or "07 نوفمبر 2026" in
+ * Arabic, always with western digits and the Gregorian calendar.
+ */
+export function formatDate(value: string, language: string): string {
+  const locale = language === 'ar' ? 'ar-SA-u-nu-latn-ca-gregory' : 'en-GB'
+  let formatter = dateFormatters.get(locale)
+  if (!formatter) {
+    // timeZone UTC: the string has no time, so read and print it as midnight UTC,
+    // otherwise a browser west of UTC would show the day before.
+    formatter = new Intl.DateTimeFormat(locale, {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      timeZone: 'UTC',
+    })
+    dateFormatters.set(locale, formatter)
+  }
+  return formatter.format(new Date(`${value}T00:00:00Z`))
+}
+
+/** Today in the browser, as "YYYY-MM-DD", for date inputs. */
+export function todayIso(): string {
+  const now = new Date()
+  const month = String(now.getMonth() + 1).padStart(2, '0')
+  const day = String(now.getDate()).padStart(2, '0')
+  return `${now.getFullYear()}-${month}-${day}`
+}

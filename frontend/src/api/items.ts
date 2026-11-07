@@ -23,6 +23,7 @@ export interface Item {
 
 export interface ItemWithStock extends Item {
   stock_quantity: string
+  stock_value: string
   average_cost: string | null
   is_low_stock: boolean
 }
@@ -43,6 +44,8 @@ export const listItems = (params: { q?: string; includeInactive?: boolean }) =>
   api<ItemWithStock[]>('/items', {
     query: { q: params.q, include_inactive: params.includeInactive || undefined },
   })
+
+export const getItem = (id: number) => api<ItemWithStock>(`/items/${id}`)
 
 export const createItem = (input: ItemInput) =>
   api<Item>('/items', { method: 'POST', body: input })

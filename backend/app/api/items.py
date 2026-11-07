@@ -1,4 +1,4 @@
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from fastapi import APIRouter, status
 from sqlalchemy import String, cast, or_, select
@@ -12,6 +12,8 @@ from app.schemas.items import ItemCreate, ItemRead, ItemUpdate, ItemWithStockRea
 from app.services.stock import average_cost
 
 router = APIRouter(prefix="/items", tags=["items"])
+
+SAR = Decimal("0.01")
 
 
 def _get_item_or_404(session: Session, item_id: int) -> Item:
@@ -71,9 +73,11 @@ def list_items(
 
 def _with_stock(item: Item, balance: ItemBalance | None) -> ItemWithStockRead:
     quantity = balance.quantity if balance is not None else Decimal("0")
+    value = balance.total_value if balance is not None else Decimal("0")
     return ItemWithStockRead(
         **ItemRead.model_validate(item).model_dump(),
         stock_quantity=quantity,
+        stock_value=value.quantize(SAR, ROUND_HALF_UP),
         average_cost=average_cost(balance),
         is_low_stock=quantity < item.min_stock_level,
     )
@@ -88,9 +92,10 @@ def create_item(payload: ItemCreate, session: SessionDep) -> Item:
     return item
 
 
-@router.get("/{item_id}", response_model=ItemRead)
-def get_item(item_id: int, session: SessionDep) -> Item:
-    return _get_item_or_404(session, item_id)
+@router.get("/{item_id}", response_model=ItemWithStockRead)
+def get_item(item_id: int, session: SessionDep) -> ItemWithStockRead:
+    item = _get_item_or_404(session, item_id)
+    return _with_stock(item, session.get(ItemBalance, item_id))
 
 
 @router.patch("/{item_id}", response_model=ItemRead)

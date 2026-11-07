@@ -53,8 +53,9 @@ class ItemRead(BaseModel):
 
 
 class ItemWithStockRead(ItemRead):
-    """An item plus its current stock, for lists that show both."""
+    """An item plus its current stock."""
 
     stock_quantity: Decimal
+    stock_value: Decimal  # SAR, rounded to 2 decimal places
     average_cost: Decimal | None  # SAR per unit, 4 decimal places; None when there is no stock
     is_low_stock: bool  # stock is below min_stock_level

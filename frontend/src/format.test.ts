@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { formatCost, formatMoney, formatQuantity } from './format'
+import { formatCost, formatDate, formatMoney, formatQuantity } from './format'
 
 describe('number formatting', () => {
   it.each([
@@ -31,5 +31,19 @@ describe('number formatting', () => {
 
   it('always uses western digits', () => {
     expect(formatQuantity('1234567.5')).toMatch(/^[0-9,.]+$/)
+  })
+})
+
+describe('date formatting', () => {
+  it('shows a date-only value in English', () => {
+    expect(formatDate('2026-11-07', 'en')).toBe('07 Nov 2026')
+  })
+
+  it('shows Arabic month names with western digits', () => {
+    expect(formatDate('2026-11-07', 'ar')).toBe('07 نوفمبر 2026')
+  })
+
+  it('never shifts the day, whatever the timezone', () => {
+    expect(formatDate('2026-01-01', 'en')).toBe('01 Jan 2026')
   })
 })

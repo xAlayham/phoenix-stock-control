@@ -1,6 +1,7 @@
 import {
   ActionIcon,
   Alert,
+  Anchor,
   Badge,
   Button,
   Group,
@@ -19,6 +20,7 @@ import { IconDots, IconPlus, IconSearch } from '@tabler/icons-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 
 import { errorMessage } from '../../api/errors'
 import { type Item, type ItemWithStock, listItems, setItemActive } from '../../api/items'
@@ -135,9 +137,9 @@ function ItemsTable({
             >
               <Table.Td>{item.code}</Table.Td>
               <Table.Td>
-                <Text size="sm" fw={500}>
+                <Anchor component={Link} to={`/items/${item.id}`} size="sm" fw={500}>
                   {arabic ? item.name_ar : item.name_en}
-                </Text>
+                </Anchor>
                 <Text size="xs" c="dimmed">
                   {arabic ? item.name_en : item.name_ar}
                 </Text>

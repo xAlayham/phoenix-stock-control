@@ -22,7 +22,10 @@
     "deactivate": "Deactivate",
     "activate": "Activate",
     "inactive": "Inactive",
-    "showInactive": "Show inactive"
+    "showInactive": "Show inactive",
+    "back": "Back",
+    "loadMore": "Load more",
+    "optional": "optional"
   },
   "items": {
     "new": "New item",
@@ -55,7 +58,8 @@
   "validation": {
     "required": "Required",
     "positiveWholeNumber": "Must be a whole number above 0",
-    "notNegative": "Can't be negative"
+    "notNegative": "Can't be negative",
+    "positive": "Must be above 0"
   },
   "errors": {
     "network": "Can't reach the server. Is the backend running?",
@@ -64,7 +68,12 @@
       "item_code_taken": "An item with this code already exists",
       "item_not_found": "This item no longer exists",
       "unit_not_found": "This unit no longer exists",
-      "validation_error": "Some fields are not valid"
+      "validation_error": "Some fields are not valid",
+      "insufficient_stock": "Not enough stock",
+      "opening_stock_not_allowed": "Opening stock can only be the first movement",
+      "unit_cost_required": "Enter a cost: there's no stock to take the average from",
+      "date_in_future": "The date can't be in the future",
+      "item_inactive": "This item is inactive"
     },
     "fields": {
       "invalid": "Not a valid value",
@@ -74,5 +83,64 @@
       "greater_than_equal": "Can't be negative",
       "decimal_max_places": "Too many decimal places"
     }
+  },
+  "item": {
+    "notFound": "This item doesn't exist.",
+    "stats": {
+      "stock": "Stock",
+      "averageCost": "Average cost",
+      "value": "Stock value",
+      "minimum": "Minimum"
+    },
+    "sar": "SAR",
+    "inactiveNote": "This item is inactive, so its stock can't move. Activate it to record movements.",
+    "actions": {
+      "receive": "Receive stock",
+      "adjust": "Adjust stock",
+      "opening": "Opening stock"
+    },
+    "history": "Movement history",
+    "noMovements": "No movements yet. Record the opening stock to start.",
+    "columns": {
+      "date": "Date",
+      "type": "Type",
+      "quantity": "Quantity",
+      "unitCost": "Unit cost",
+      "value": "Value",
+      "balance": "Balance",
+      "averageAfter": "Avg. after",
+      "note": "Note"
+    },
+    "types": {
+      "opening": "Opening stock",
+      "receipt": "Receipt",
+      "adjustment": "Adjustment",
+      "delivery": "Delivery",
+      "delivery_reversal": "Delivery cancelled"
+    }
+  },
+  "movement": {
+    "titles": {
+      "opening": "Opening stock",
+      "receipt": "Receive stock",
+      "adjustment": "Adjust stock"
+    },
+    "direction": {
+      "out": "Remove stock",
+      "in": "Add stock"
+    },
+    "fields": {
+      "quantity": "Quantity ({{unit}})",
+      "unitCost": "Cost per unit (SAR)",
+      "unitCostAdjustHint": "Leave empty to use the current average cost.",
+      "date": "Date",
+      "dateHint": "Leave as today unless it happened earlier.",
+      "note": "Note",
+      "reason": "Reason",
+      "reasonHint": "Why the stock changed, e.g. torn sack, stock count."
+    },
+    "openingHint": "The stock this item starts with. Can only be recorded once, before any other movement.",
+    "saved": "Movement recorded",
+    "available": "Available: {{quantity}} {{unit}}"
   }
 }

@@ -25,6 +25,13 @@ globalThis.ResizeObserver ??= class {
   disconnect() {}
 }
 
+// Mantine's auto-growing Textarea listens for web fonts loading.
+if (!('fonts' in document)) {
+  Object.defineProperty(document, 'fonts', {
+    value: { addEventListener: () => {}, removeEventListener: () => {} },
+  })
+}
+
 // Every test starts in English, whatever the previous test switched to.
 beforeEach(async () => {
   localStorage.clear()

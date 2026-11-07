@@ -1,4 +1,5 @@
 import type { ItemWithStock, Unit } from '../api/items'
+import type { Movement } from '../api/stock'
 
 export const KG: Unit = { id: 1, code: 'KG', name_ar: 'كيلوغرام', name_en: 'Kilogram' }
 export const PCS: Unit = { id: 2, code: 'PCS', name_ar: 'حبة', name_en: 'Piece' }
@@ -16,8 +17,27 @@ export function item(overrides: Partial<ItemWithStock> = {}): ItemWithStock {
     created_at: '2026-11-07T10:00:00Z',
     updated_at: '2026-11-07T10:00:00Z',
     stock_quantity: '1600.000',
+    stock_value: '8582.56',
     average_cost: '5.3641',
     is_low_stock: false,
+    ...overrides,
+  }
+}
+
+export function movement(overrides: Partial<Movement> = {}): Movement {
+  return {
+    id: 1,
+    item_id: 1,
+    entry_type: 'receipt',
+    quantity: '500.000',
+    unit_cost: '5.6000',
+    value: '2800.0000000',
+    occurred_on: '2026-09-28',
+    recorded_at: '2026-11-07T10:00:00Z',
+    note: null,
+    balance_quantity: '1350.000',
+    balance_value: '7220.00',
+    balance_average_cost: '5.3481',
     ...overrides,
   }
 }

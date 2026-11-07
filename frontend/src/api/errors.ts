@@ -18,6 +18,9 @@ export function errorMessage(t: TFunction, error: unknown): string {
 const FIELD_OF_CODE: Record<string, string> = {
   item_code_taken: 'code',
   unit_not_found: 'unit_id',
+  insufficient_stock: 'quantity',
+  unit_cost_required: 'unit_cost',
+  date_in_future: 'occurred_on',
 }
 
 /**

@@ -123,7 +123,19 @@ def test_get_item(client, create_item):
     response = client.get(f"/items/{created['id']}")
 
     assert response.status_code == 200
-    assert response.json() == created
+    assert response.json().items() >= created.items()  # same fields, plus stock
+
+
+def test_get_item_includes_its_stock(client, create_item):
+    item = create_item(code=1, min_stock_level="500")
+    client.post(f"/items/{item['id']}/receipts", json={"quantity": "450", "unit_cost": "4.8889"})
+
+    body = client.get(f"/items/{item['id']}").json()
+
+    assert Decimal(body["stock_quantity"]) == 450
+    assert Decimal(body["stock_value"]) == Decimal("2200.01")  # 2200.005 rounded to SAR
+    assert Decimal(body["average_cost"]) == Decimal("4.8889")
+    assert body["is_low_stock"] is True
 
 
 def test_get_missing_item_is_404(client):
