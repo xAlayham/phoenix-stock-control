@@ -1,0 +1,19 @@
+{
+  "app": {
+    "title": "Phoenix Stock Control",
+    "language": "Language"
+  },
+  "nav": {
+    "items": "Items",
+    "customers": "Customers"
+  },
+  "pages": {
+    "comingSoon": "Coming soon.",
+    "notFound": "Page not found.",
+    "backHome": "Back to items"
+  },
+  "errors": {
+    "network": "Can't reach the server. Is the backend running?",
+    "unknown": "Something went wrong."
+  }
+}
