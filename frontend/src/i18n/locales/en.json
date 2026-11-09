@@ -53,6 +53,10 @@
       "unit": "Unit",
       "minStockLevel": "Minimum stock",
       "minStockLevelHint": "The item is flagged as low stock below this quantity. 0 turns it off."
+    },
+    "confirmDeactivate": {
+      "title": "Deactivate item {{code}}?",
+      "body": "{{name}} will be hidden from lists and its stock can't move. Its stock and history are kept, and you can activate it again at any time."
     }
   },
   "validation": {

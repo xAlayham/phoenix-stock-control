@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 
-import { todayIso } from '../../format'
+import { businessTodayIso } from '../../format'
 import { item, movement } from '../../test/fixtures'
 import { apiError, mockApi } from '../../test/mockApi'
 import { renderApp } from '../../test/render'
@@ -154,7 +154,7 @@ describe('recording stock', () => {
     expect(calls.find((call) => call.method === 'POST')?.body).toEqual({
       quantity: '100',
       unit_cost: '5.5',
-      occurred_on: todayIso(),
+      occurred_on: businessTodayIso(),
       note: 'Supplier: Al Noor',
     })
   })
@@ -187,7 +187,7 @@ describe('recording stock', () => {
     expect(calls.find((call) => call.method === 'POST')?.body).toEqual({
       quantity: '-15',
       note: 'Torn sack',
-      occurred_on: todayIso(),
+      occurred_on: businessTodayIso(),
     })
   })
 
@@ -236,6 +236,16 @@ describe('recording stock', () => {
     await userEvent.click(form.getByRole('button', { name: 'Save' }))
 
     expect(await form.findByText('Not enough stock')).toBeInTheDocument()
+  })
+
+  it('refuses Arabic-Indic digits in the quantity', async () => {
+    mockApi({ 'GET /items/1': [200, BEANS], 'GET /items/1/movements': page() })
+    const form = await open('Receive stock')
+    const quantity = form.getByRole('textbox', { name: /Quantity/ })
+
+    await userEvent.type(quantity, '١٠٠')
+
+    expect(quantity).toHaveValue('')
   })
 
   it('records opening stock', async () => {

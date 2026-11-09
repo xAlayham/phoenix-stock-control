@@ -17,7 +17,7 @@ import { useTranslation } from 'react-i18next'
 import { errorMessage, fieldErrors } from '../../api/errors'
 import type { ItemWithStock } from '../../api/items'
 import { recordAdjustment, recordOpeningStock, recordReceipt } from '../../api/stock'
-import { formatQuantity, todayIso } from '../../format'
+import { businessTodayIso, formatQuantity } from '../../format'
 
 export type MovementKind = 'opening' | 'receipt' | 'adjustment'
 
@@ -41,7 +41,7 @@ export function StockMovementModal({ item, kind, onClose }: Props) {
   const isAdjustment = kind === 'adjustment'
 
   const form = useForm<Values>({
-    initialValues: { direction: 'out', quantity: '', unit_cost: '', occurred_on: todayIso(), note: '' },
+    initialValues: { direction: 'out', quantity: '', unit_cost: '', occurred_on: businessTodayIso(), note: '' },
     validate: {
       quantity: (value) =>
         value === '' ? t('validation.required') : Number(value) > 0 ? null : t('validation.positive'),
@@ -133,7 +133,7 @@ export function StockMovementModal({ item, kind, onClose }: Props) {
             type="date"
             label={t('movement.fields.date')}
             description={t('movement.fields.dateHint')}
-            max={todayIso()}
+            max={businessTodayIso()}
             required
             {...form.getInputProps('occurred_on')}
           />
