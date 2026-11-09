@@ -7,7 +7,6 @@ import {
   Group,
   Loader,
   Menu,
-  Modal,
   Stack,
   Switch,
   Table,
@@ -24,6 +23,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 
 import { errorMessage } from '../../api/errors'
+import { ConfirmModal } from '../../components/ConfirmModal'
 import { type Item, type ItemWithStock, listItems, setItemActive } from '../../api/items'
 import { formatCost, formatQuantity } from '../../format'
 import { ItemFormModal } from './ItemFormModal'
@@ -198,33 +198,21 @@ function ItemsTable({
         </Table>
       </Table.ScrollContainer>
 
-      <Modal
+      <ConfirmModal
         opened={confirming !== null}
-        onClose={() => setConfirming(null)}
         title={t('items.confirmDeactivate.title', { code: confirming?.code })}
-      >
-        {confirming && (
-          <Stack>
-            <Text size="sm">
-              {t('items.confirmDeactivate.body', {
+        message={
+          confirming
+            ? t('items.confirmDeactivate.body', {
                 name: arabic ? confirming.name_ar : confirming.name_en,
-              })}
-            </Text>
-            <Group justify="flex-end">
-              <Button variant="default" onClick={() => setConfirming(null)}>
-                {t('common.cancel')}
-              </Button>
-              <Button
-                color="red"
-                loading={toggleActive.isPending}
-                onClick={() => toggleActive.mutate(confirming)}
-              >
-                {t('common.deactivate')}
-              </Button>
-            </Group>
-          </Stack>
-        )}
-      </Modal>
+              })
+            : ''
+        }
+        confirmLabel={t('common.deactivate')}
+        loading={toggleActive.isPending}
+        onConfirm={() => confirming && toggleActive.mutate(confirming)}
+        onCancel={() => setConfirming(null)}
+      />
     </>
   )
 }

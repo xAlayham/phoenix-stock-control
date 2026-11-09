@@ -1,9 +1,10 @@
 import { Navigate, type RouteObject } from 'react-router'
 
 import { AppLayout } from './layout/AppLayout'
+import { CustomersPage } from './pages/customers/CustomersPage'
 import { ItemPage } from './pages/items/ItemPage'
 import { ItemsPage } from './pages/items/ItemsPage'
-import { ComingSoon, NotFound } from './pages/Placeholders'
+import { NotFound } from './pages/Placeholders'
 
 export const routes: RouteObject[] = [
   {
@@ -12,7 +13,7 @@ export const routes: RouteObject[] = [
       { index: true, element: <Navigate to="/items" replace /> },
       { path: 'items', element: <ItemsPage /> },
       { path: 'items/:itemId', element: <ItemPage /> },
-      { path: 'customers', element: <ComingSoon titleKey="nav.customers" /> },
+      { path: 'customers', element: <CustomersPage /> },
       { path: '*', element: <NotFound /> },
     ],
   },
