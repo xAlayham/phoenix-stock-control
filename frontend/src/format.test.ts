@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { formatCost, formatDate, formatMoney, formatQuantity } from './format'
+import { businessTodayIso, formatCost, formatDate, formatMoney, formatQuantity } from './format'
 
 describe('number formatting', () => {
   it.each([
@@ -45,5 +45,20 @@ describe('date formatting', () => {
 
   it('never shifts the day, whatever the timezone', () => {
     expect(formatDate('2026-01-01', 'en')).toBe('01 Jan 2026')
+  })
+})
+
+describe("today's date", () => {
+  it('is the date in Riyadh, not on the device', () => {
+    // 22:30 UTC on 1 March is already 01:30 on 2 March in Riyadh (UTC+3)
+    expect(businessTodayIso(new Date('2026-03-01T22:30:00Z'))).toBe('2026-03-02')
+  })
+
+  it('is the same day when both agree', () => {
+    expect(businessTodayIso(new Date('2026-03-01T12:00:00Z'))).toBe('2026-03-01')
+  })
+
+  it('is just before midnight in Riyadh', () => {
+    expect(businessTodayIso(new Date('2026-03-01T20:59:59Z'))).toBe('2026-03-01')
   })
 })

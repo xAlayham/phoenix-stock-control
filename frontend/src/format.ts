@@ -60,10 +60,23 @@ export function formatDate(value: string, language: string): string {
   return formatter.format(new Date(`${value}T00:00:00Z`))
 }
 
-/** Today in the browser, as "YYYY-MM-DD", for date inputs. */
-export function todayIso(): string {
-  const now = new Date()
-  const month = String(now.getMonth() + 1).padStart(2, '0')
-  const day = String(now.getDate()).padStart(2, '0')
-  return `${now.getFullYear()}-${month}-${day}`
+/** The business runs on Riyadh time; the backend uses the same timezone. */
+export const BUSINESS_TIMEZONE = 'Asia/Riyadh'
+
+const businessDateParts = new Intl.DateTimeFormat('en-US', {
+  timeZone: BUSINESS_TIMEZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+})
+
+/**
+ * Today's date in Riyadh as "YYYY-MM-DD", whatever timezone the device is in.
+ * Matches the backend's idea of "today", so a date it accepts is never refused.
+ */
+export function businessTodayIso(now: Date = new Date()): string {
+  const parts = Object.fromEntries(
+    businessDateParts.formatToParts(now).map((part) => [part.type, part.value]),
+  )
+  return `${parts.year}-${parts.month}-${parts.day}`
 }

@@ -7,7 +7,7 @@ import { renderApp } from '../test/render'
 
 describe('app shell', () => {
   beforeEach(() => {
-    mockApi({ 'GET /items': [200, []] })
+    mockApi({ 'GET /items': [200, []], 'GET /customers': [200, []] })
   })
 
   it('opens on the items page', async () => {

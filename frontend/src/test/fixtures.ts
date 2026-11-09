@@ -1,3 +1,4 @@
+import type { Customer } from '../api/customers'
 import type { ItemWithStock, Unit } from '../api/items'
 import type { Movement } from '../api/stock'
 
@@ -38,6 +39,22 @@ export function movement(overrides: Partial<Movement> = {}): Movement {
     balance_quantity: '1350.000',
     balance_value: '7220.00',
     balance_average_cost: '5.3481',
+    ...overrides,
+  }
+}
+
+export function customer(overrides: Partial<Customer> = {}): Customer {
+  return {
+    id: 1,
+    code: 1,
+    name: 'Al Noor Trading',
+    address: 'Prince Turki St, Al Khobar',
+    contact_person: 'Ahmed',
+    phone: '+966 55 444 7788',
+    email: 'orders@alnoor.example',
+    is_active: true,
+    created_at: '2026-11-07T10:00:00Z',
+    updated_at: '2026-11-07T10:00:00Z',
     ...overrides,
   }
 }

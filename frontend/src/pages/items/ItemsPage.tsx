@@ -23,6 +23,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 
 import { errorMessage } from '../../api/errors'
+import { ConfirmModal } from '../../components/ConfirmModal'
 import { type Item, type ItemWithStock, listItems, setItemActive } from '../../api/items'
 import { formatCost, formatQuantity } from '../../format'
 import { ItemFormModal } from './ItemFormModal'
@@ -103,9 +104,13 @@ function ItemsTable({
   const queryClient = useQueryClient()
   const arabic = i18n.language === 'ar'
 
+  // Deactivating asks first; activating is harmless and happens straight away.
+  const [confirming, setConfirming] = useState<ItemWithStock | null>(null)
+
   const toggleActive = useMutation({
     mutationFn: (item: Item) => setItemActive(item.id, !item.is_active),
     onSuccess: (saved) => {
+      setConfirming(null)
       void queryClient.invalidateQueries({ queryKey: ['items'] })
       notifications.show({
         message: t(saved.is_active ? 'items.activated' : 'items.deactivated', { code: saved.code }),
@@ -115,77 +120,99 @@ function ItemsTable({
   })
 
   return (
-    <Table.ScrollContainer minWidth={640}>
-      <Table highlightOnHover>
-        <Table.Thead>
-          <Table.Tr>
-            <Table.Th>{t('items.columns.code')}</Table.Th>
-            <Table.Th>{t('items.columns.name')}</Table.Th>
-            <Table.Th ta="end">{t('items.columns.stock')}</Table.Th>
-            <Table.Th ta="end">{t('items.columns.minimum')}</Table.Th>
-            <Table.Th ta="end">{t('items.columns.averageCost')}</Table.Th>
-            <Table.Th />
-            <Table.Th aria-label={t('common.actions')} />
-          </Table.Tr>
-        </Table.Thead>
-        <Table.Tbody>
-          {items.map((item) => (
-            <Table.Tr
-              key={item.id}
-              bg={item.is_low_stock ? 'var(--mantine-color-red-light)' : undefined}
-              c={item.is_active ? undefined : 'dimmed'}
-            >
-              <Table.Td>{item.code}</Table.Td>
-              <Table.Td>
-                <Anchor component={Link} to={`/items/${item.id}`} size="sm" fw={500}>
-                  {arabic ? item.name_ar : item.name_en}
-                </Anchor>
-                <Text size="xs" c="dimmed">
-                  {arabic ? item.name_en : item.name_ar}
-                </Text>
-              </Table.Td>
-              <Table.Td ta="end">
-                {formatQuantity(item.stock_quantity)} {item.unit.code}
-              </Table.Td>
-              <Table.Td ta="end">{formatQuantity(item.min_stock_level)}</Table.Td>
-              <Table.Td ta="end">{formatCost(item.average_cost)}</Table.Td>
-              <Table.Td>
-                <Group gap={4}>
-                  {item.is_low_stock && (
-                    <Badge color="red" variant="filled" size="sm">
-                      {t('items.lowStock')}
-                    </Badge>
-                  )}
-                  {!item.is_active && (
-                    <Badge color="gray" size="sm">
-                      {t('common.inactive')}
-                    </Badge>
-                  )}
-                </Group>
-              </Table.Td>
-              <Table.Td>
-                <Menu position="bottom-end">
-                  <Menu.Target>
-                    <ActionIcon
-                      variant="subtle"
-                      color="gray"
-                      aria-label={`${t('common.actions')} ${item.code}`}
-                    >
-                      <IconDots size={16} />
-                    </ActionIcon>
-                  </Menu.Target>
-                  <Menu.Dropdown>
-                    <Menu.Item onClick={() => onEdit(item)}>{t('common.edit')}</Menu.Item>
-                    <Menu.Item onClick={() => toggleActive.mutate(item)}>
-                      {item.is_active ? t('common.deactivate') : t('common.activate')}
-                    </Menu.Item>
-                  </Menu.Dropdown>
-                </Menu>
-              </Table.Td>
+    <>
+      <Table.ScrollContainer minWidth={640}>
+        <Table highlightOnHover>
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th>{t('items.columns.code')}</Table.Th>
+              <Table.Th>{t('items.columns.name')}</Table.Th>
+              <Table.Th ta="end">{t('items.columns.stock')}</Table.Th>
+              <Table.Th ta="end">{t('items.columns.minimum')}</Table.Th>
+              <Table.Th ta="end">{t('items.columns.averageCost')}</Table.Th>
+              <Table.Th />
+              <Table.Th aria-label={t('common.actions')} />
             </Table.Tr>
-          ))}
-        </Table.Tbody>
-      </Table>
-    </Table.ScrollContainer>
+          </Table.Thead>
+          <Table.Tbody>
+            {items.map((item) => (
+              <Table.Tr
+                key={item.id}
+                bg={item.is_low_stock ? 'var(--mantine-color-red-light)' : undefined}
+                c={item.is_active ? undefined : 'dimmed'}
+              >
+                <Table.Td>{item.code}</Table.Td>
+                <Table.Td>
+                  <Anchor component={Link} to={`/items/${item.id}`} size="sm" fw={500}>
+                    {arabic ? item.name_ar : item.name_en}
+                  </Anchor>
+                  <Text size="xs" c="dimmed">
+                    {arabic ? item.name_en : item.name_ar}
+                  </Text>
+                </Table.Td>
+                <Table.Td ta="end">
+                  {formatQuantity(item.stock_quantity)} {item.unit.code}
+                </Table.Td>
+                <Table.Td ta="end">{formatQuantity(item.min_stock_level)}</Table.Td>
+                <Table.Td ta="end">{formatCost(item.average_cost)}</Table.Td>
+                <Table.Td>
+                  <Group gap={4}>
+                    {item.is_low_stock && (
+                      <Badge color="red" variant="filled" size="sm">
+                        {t('items.lowStock')}
+                      </Badge>
+                    )}
+                    {!item.is_active && (
+                      <Badge color="gray" size="sm">
+                        {t('common.inactive')}
+                      </Badge>
+                    )}
+                  </Group>
+                </Table.Td>
+                <Table.Td>
+                  <Menu position="bottom-end">
+                    <Menu.Target>
+                      <ActionIcon
+                        variant="subtle"
+                        color="gray"
+                        aria-label={`${t('common.actions')} ${item.code}`}
+                      >
+                        <IconDots size={16} />
+                      </ActionIcon>
+                    </Menu.Target>
+                    <Menu.Dropdown>
+                      <Menu.Item onClick={() => onEdit(item)}>{t('common.edit')}</Menu.Item>
+                      <Menu.Item
+                        onClick={() =>
+                          item.is_active ? setConfirming(item) : toggleActive.mutate(item)
+                        }
+                      >
+                        {item.is_active ? t('common.deactivate') : t('common.activate')}
+                      </Menu.Item>
+                    </Menu.Dropdown>
+                  </Menu>
+                </Table.Td>
+              </Table.Tr>
+            ))}
+          </Table.Tbody>
+        </Table>
+      </Table.ScrollContainer>
+
+      <ConfirmModal
+        opened={confirming !== null}
+        title={t('items.confirmDeactivate.title', { code: confirming?.code })}
+        message={
+          confirming
+            ? t('items.confirmDeactivate.body', {
+                name: arabic ? confirming.name_ar : confirming.name_en,
+              })
+            : ''
+        }
+        confirmLabel={t('common.deactivate')}
+        loading={toggleActive.isPending}
+        onConfirm={() => confirming && toggleActive.mutate(confirming)}
+        onCancel={() => setConfirming(null)}
+      />
+    </>
   )
 }

@@ -8,7 +8,6 @@
     "customers": "Customers"
   },
   "pages": {
-    "comingSoon": "Coming soon.",
     "notFound": "Page not found.",
     "backHome": "Back to items"
   },
@@ -53,6 +52,10 @@
       "unit": "Unit",
       "minStockLevel": "Minimum stock",
       "minStockLevelHint": "The item is flagged as low stock below this quantity. 0 turns it off."
+    },
+    "confirmDeactivate": {
+      "title": "Deactivate item {{code}}?",
+      "body": "{{name}} will be hidden from lists and its stock can't move. Its stock and history are kept, and you can activate it again at any time."
     }
   },
   "validation": {
@@ -73,7 +76,8 @@
       "opening_stock_not_allowed": "Opening stock can only be the first movement",
       "unit_cost_required": "Enter a cost: there's no stock to take the average from",
       "date_in_future": "The date can't be in the future",
-      "item_inactive": "This item is inactive"
+      "item_inactive": "This item is inactive",
+      "customer_not_found": "This customer no longer exists"
     },
     "fields": {
       "invalid": "Not a valid value",
@@ -142,5 +146,37 @@
     "openingHint": "The stock this item starts with. Can only be recorded once, before any other movement.",
     "saved": "Movement recorded",
     "available": "Available: {{quantity}} {{unit}}"
+  },
+  "customers": {
+    "new": "New customer",
+    "editTitle": "Edit customer {{code}}",
+    "searchPlaceholder": "Name, contact, phone or code",
+    "empty": "No customers yet. Add your first customer.",
+    "noMatches": "No customers match your search.",
+    "created": "Customer {{code}} created",
+    "updated": "Customer {{code}} saved",
+    "deactivated": "Customer {{code}} deactivated",
+    "activated": "Customer {{code}} activated",
+    "codeHint": "Assigned automatically.",
+    "invalidPhone": "Use digits, spaces and + - ( ) only, at least 5",
+    "invalidEmail": "Not a valid email address",
+    "confirmDeactivate": {
+      "title": "Deactivate customer {{code}}?",
+      "body": "{{name}} will be hidden from lists and can't be picked for new delivery notes. Their history is kept, and you can activate them again at any time."
+    },
+    "columns": {
+      "code": "Code",
+      "name": "Name",
+      "contact": "Contact person",
+      "phone": "Phone",
+      "email": "Email"
+    },
+    "fields": {
+      "name": "Name",
+      "address": "Address",
+      "contact": "Contact person",
+      "phone": "Phone",
+      "email": "Email"
+    }
   }
 }

@@ -206,6 +206,23 @@ describe('creating an item', () => {
   })
 })
 
+describe('number fields', () => {
+  it('refuse Arabic-Indic digits: only western digits are accepted', async () => {
+    mockApi({ 'GET /units': [200, UNITS], 'GET /items': [200, []] })
+    renderApp('/items')
+    await userEvent.click(await screen.findByRole('button', { name: 'New item' }))
+    const form = within(await screen.findByRole('dialog'))
+    const minimum = form.getByRole('textbox', { name: /Minimum stock/ })
+    await userEvent.clear(minimum)
+
+    await userEvent.type(minimum, '٢٥')
+    expect(minimum).toHaveValue('')
+
+    await userEvent.type(minimum, '25')
+    expect(minimum).toHaveValue('25')
+  })
+})
+
 describe('editing an item', () => {
   async function openEditForm() {
     renderApp('/items')
@@ -261,11 +278,42 @@ describe('deactivating an item', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'Actions 1' }))
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Deactivate' }))
+    const confirm = within(await screen.findByRole('dialog', { name: 'Deactivate item 1?' }))
+    expect(confirm.getByText(/Fava beans will be hidden/)).toBeInTheDocument()
+    await userEvent.click(confirm.getByRole('button', { name: 'Deactivate' }))
 
     await waitFor(() =>
       expect(calls.some((call) => call.path === '/items/1/deactivate')).toBe(true),
     )
     expect(await screen.findByText('Item 1 deactivated')).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  it('asks first, and cancelling changes nothing', async () => {
+    const { calls } = mockApi({ 'GET /items': [200, [BEANS]] })
+    renderApp('/items')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Actions 1' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Deactivate' }))
+    const confirm = within(await screen.findByRole('dialog'))
+    await userEvent.click(confirm.getByRole('button', { name: 'Cancel' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(calls.some((call) => call.method === 'POST')).toBe(false)
+  })
+
+  it('reactivates without asking', async () => {
+    const { calls } = mockApi({
+      'GET /items': [200, [{ ...BEANS, is_active: false }]],
+      'POST /items/:id/activate': [200, BEANS],
+    })
+    renderApp('/items')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Actions 1' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Activate' }))
+
+    await waitFor(() => expect(calls.some((call) => call.path === '/items/1/activate')).toBe(true))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('offers to reactivate an inactive item', async () => {

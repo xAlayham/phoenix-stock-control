@@ -17,5 +17,7 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
+    // Whole-app tests that type and open dialogs: generous for a busy laptop or CI runner.
+    testTimeout: 15_000,
   },
 })
