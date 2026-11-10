@@ -49,6 +49,8 @@ def make_confirmed(session, note_id, number=1):
     note = session.get(DeliveryNote, note_id)
     note.status = "confirmed"
     note.number = number
+    note.customer_name = note.customer.name
+    note.confirmed_at = func.now()
     session.flush()
 
 
@@ -441,8 +443,9 @@ def test_allowed_transitions(current, target, allowed):
 def insert_note(session, customer_id, status, number):
     session.execute(
         text(
-            "INSERT INTO delivery_notes (customer_id, po_number, delivery_date, status, number)"
-            " VALUES (:customer_id, 'PO', CURRENT_DATE, :status, :number)"
+            "INSERT INTO delivery_notes"
+            " (customer_id, po_number, delivery_date, status, number, customer_name, confirmed_at)"
+            " VALUES (:customer_id, 'PO', CURRENT_DATE, :status, :number, 'Al Noor', now())"
         ),
         {"customer_id": customer_id, "status": status, "number": number},
     )

@@ -41,6 +41,11 @@ class DeliveryNote(Base):
         CheckConstraint("status IN ('draft', 'confirmed', 'cancelled')", name="status_valid"),
         # The state machine's backstop: drafts have no number, everything else has one.
         CheckConstraint("(status = 'draft') = (number IS NULL)", name="number_only_once_confirmed"),
+        # A confirmed note keeps the customer's name as it was printed on it.
+        CheckConstraint(
+            "status = 'draft' OR (customer_name IS NOT NULL AND confirmed_at IS NOT NULL)",
+            name="confirmed_has_snapshot",
+        ),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -50,6 +55,10 @@ class DeliveryNote(Base):
     po_number: Mapped[str] = mapped_column(String(64))
     delivery_date: Mapped[date] = mapped_column(Date)
     delivery_location: Mapped[str | None] = mapped_column(Text)
+    # Set when confirmed: the customer's name at that moment, so a reprint
+    # matches the paper copy even if the customer is renamed later.
+    customer_name: Mapped[str | None] = mapped_column(String(200))
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()

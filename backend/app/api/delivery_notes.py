@@ -3,10 +3,11 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query, Response, status
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from app.api.deps import SessionDep
 from app.errors import AppError
-from app.models import DeliveryNote
+from app.models import DeliveryNote, DeliveryNoteStatus
 from app.schemas.delivery_notes import (
     CustomerSummary,
     DeliveryNoteCreate,
@@ -42,12 +43,22 @@ def _lines(lines) -> list[service.LineInput]:
     return [service.LineInput(line.item_id, line.quantity, line.unit_price) for line in lines]
 
 
-def _read(note: DeliveryNote) -> DeliveryNoteRead:
+def _display_name(note: DeliveryNote) -> str:
+    return note.customer_name if note.customer_name is not None else note.customer.name
+
+
+def _read(session: Session, note: DeliveryNote) -> DeliveryNoteRead:
+    is_draft = note.status == DeliveryNoteStatus.DRAFT
+    costs = {} if is_draft else service.line_costs(session, note)
+    total = service.note_total(note)
+    total_cost = None if is_draft else sum(costs.values(), Decimal("0"))
     return DeliveryNoteRead(
         id=note.id,
         number=note.number,
         status=note.status,
         customer=CustomerSummary.model_validate(note.customer),
+        customer_name=_display_name(note),
+        confirmed_at=note.confirmed_at,
         po_number=note.po_number,
         delivery_date=note.delivery_date,
         delivery_location=note.delivery_location,
@@ -58,10 +69,15 @@ def _read(note: DeliveryNote) -> DeliveryNoteRead:
                 quantity=line.quantity,
                 unit_price=line.unit_price,
                 line_total=_sar(service.line_total(line)),
+                cost=None if is_draft else _sar(costs[line.id]),
+                profit=None if is_draft else _sar(service.line_total(line) - costs[line.id]),
             )
             for line in note.lines
         ],
-        total=_sar(service.note_total(note)),
+        total=_sar(total),
+        total_cost=None if total_cost is None else _sar(total_cost),
+        # Profit from the exact figures, rounded once, like the total.
+        profit=None if total_cost is None else _sar(total - total_cost),
         created_at=note.created_at,
         updated_at=note.updated_at,
     )
@@ -94,6 +110,7 @@ def list_delivery_notes(
                 number=note.number,
                 status=note.status,
                 customer=CustomerSummary.model_validate(note.customer),
+                customer_name=_display_name(note),
                 po_number=note.po_number,
                 delivery_date=note.delivery_date,
                 line_count=len(note.lines),
@@ -116,12 +133,12 @@ def create_delivery_note(payload: DeliveryNoteCreate, session: SessionDep) -> De
         delivery_location=payload.delivery_location,
     )
     session.commit()
-    return _read(note)
+    return _read(session, note)
 
 
 @router.get("/{note_id}", response_model=DeliveryNoteRead)
 def get_delivery_note(note_id: int, session: SessionDep) -> DeliveryNoteRead:
-    return _read(service.get_note_or_404(session, note_id))
+    return _read(session, service.get_note_or_404(session, note_id))
 
 
 @router.patch("/{note_id}", response_model=DeliveryNoteRead)
@@ -144,7 +161,15 @@ def update_delivery_note(
         lines=_lines(payload.lines) if payload.lines is not None else None,
     )
     session.commit()
-    return _read(note)
+    return _read(session, note)
+
+
+@router.post("/{note_id}/confirm", response_model=DeliveryNoteRead)
+def confirm_delivery_note(note_id: int, session: SessionDep) -> DeliveryNoteRead:
+    """Deduct the stock and assign the next number. All or nothing."""
+    note = service.confirm(session, note_id)
+    session.commit()
+    return _read(session, note)
 
 
 @router.delete("/{note_id}", status_code=status.HTTP_204_NO_CONTENT)

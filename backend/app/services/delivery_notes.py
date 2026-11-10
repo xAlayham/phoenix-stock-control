@@ -1,4 +1,4 @@
-"""Delivery notes: drafts now; confirming and cancelling come in 5b and 5d.
+"""Delivery notes: drafts, confirming; cancelling comes in 5d.
 
 The state machine lives here. A note moves only along these transitions:
 
@@ -6,6 +6,13 @@ The state machine lives here. A note moves only along these transitions:
 
 Drafts can be edited and deleted. Anything else is refused with a coded error,
 so no endpoint can quietly change a confirmed note.
+
+Lock order. Anything that locks several rows takes them in this order, so two
+transactions can never wait on each other in a circle (a deadlock):
+
+    1. the delivery note
+    2. item balances, by ascending item id (stock.lock_balances)
+    3. the number counter
 """
 
 from dataclasses import dataclass
@@ -17,7 +24,18 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.errors import AppError
-from app.models import Customer, DeliveryNote, DeliveryNoteLine, DeliveryNoteStatus, Item
+from app.models import (
+    DELIVERY_NOTE_COUNTER,
+    Customer,
+    DeliveryNote,
+    DeliveryNoteLine,
+    DeliveryNoteStatus,
+    DocumentCounter,
+    EntryType,
+    Item,
+    StockLedgerEntry,
+)
+from app.services import stock
 from app.services.stock import business_today
 
 TRANSITIONS: dict[str, set[str]] = {
@@ -116,12 +134,125 @@ def delete_draft(session: Session, note: DeliveryNote) -> None:
     session.flush()
 
 
+def confirm(session: Session, note_id: int) -> DeliveryNote:
+    """Deduct every line's stock and give the note the next number, all or nothing.
+
+    Runs in the caller's transaction. If anything fails (not enough stock, an
+    inactive item), nothing is deducted and no number is used: the caller's
+    rollback undoes the whole confirmation, counter increment included.
+    """
+    note = _lock_note(session, note_id)
+    if not can_transition(note.status, DeliveryNoteStatus.CONFIRMED):
+        raise AppError(
+            status.HTTP_409_CONFLICT,
+            "delivery_note_not_draft",
+            f"Only a draft can be confirmed; this note is {note.status}",
+        )
+    if not note.lines:
+        raise AppError(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "delivery_note_empty",
+            "A delivery note needs at least one line to be confirmed",
+        )
+    if not note.customer.is_active:
+        raise AppError(status.HTTP_409_CONFLICT, "customer_inactive", "This customer is inactive")
+    inactive = [line.item.code for line in note.lines if not line.item.is_active]
+    if inactive:
+        raise AppError(
+            status.HTTP_409_CONFLICT,
+            "item_inactive",
+            "Some items on this note are inactive",
+            details={"item_codes": inactive},
+        )
+
+    # A note dated in the future is confirmed as of today: stock can't move in the future.
+    today = business_today()
+    if note.delivery_date > today:
+        note.delivery_date = today
+
+    # Lock every item first (in id order), then check them all, so the error
+    # lists every shortage at once and nothing is deducted unless all fit.
+    balances = stock.lock_balances(session, [line.item_id for line in note.lines])
+    shortages = [
+        {
+            "item_id": line.item_id,
+            "item_code": line.item.code,
+            "requested": line.quantity,
+            "available": balances[line.item_id].quantity,
+        }
+        for line in note.lines
+        if balances[line.item_id].quantity < line.quantity
+    ]
+    if shortages:
+        raise AppError(
+            status.HTTP_409_CONFLICT,
+            "insufficient_stock",
+            "Not enough stock for some items on this note",
+            details=shortages,
+        )
+
+    for line in sorted(note.lines, key=lambda line: line.item_id):
+        stock.record_delivery(session, line.item_id, line.quantity, note.delivery_date, line.id)
+
+    note.number = _next_number(session)
+    note.status = DeliveryNoteStatus.CONFIRMED
+    note.customer_name = note.customer.name  # as printed on this note, whatever happens later
+    note.confirmed_at = func.now()
+    session.flush()
+    session.refresh(note)
+    return note
+
+
+def line_costs(session: Session, note: DeliveryNote) -> dict[int, Decimal]:
+    """What each line's stock cost when it was delivered (from the ledger), by line id."""
+    rows = session.execute(
+        select(StockLedgerEntry.delivery_note_line_id, StockLedgerEntry.value).where(
+            StockLedgerEntry.delivery_note_line_id.in_([line.id for line in note.lines]),
+            StockLedgerEntry.entry_type == EntryType.DELIVERY,
+        )
+    )
+    return {line_id: -value for line_id, value in rows}
+
+
 def line_total(line: DeliveryNoteLine) -> Decimal:
     return line.quantity * line.unit_price
 
 
 def note_total(note: DeliveryNote) -> Decimal:
     return sum((line_total(line) for line in note.lines), Decimal("0"))
+
+
+def _lock_note(session: Session, note_id: int) -> DeliveryNote:
+    """Lock the note row: a second confirmation of the same note waits here, then
+    finds it already confirmed."""
+    note = session.scalars(
+        select(DeliveryNote)
+        .where(DeliveryNote.id == note_id)
+        .with_for_update(of=DeliveryNote)
+        .execution_options(populate_existing=True)
+    ).one_or_none()
+    if note is None:
+        raise AppError(
+            status.HTTP_404_NOT_FOUND, "delivery_note_not_found", "Delivery note not found"
+        )
+    return note
+
+
+def _next_number(session: Session) -> int:
+    """Take the next delivery note number from the locked counter row.
+
+    The lock is held until the transaction ends, so confirmations get their
+    numbers one at a time; a rollback undoes the increment, so no gaps.
+    """
+    counter = session.scalars(
+        select(DocumentCounter)
+        .where(DocumentCounter.name == DELIVERY_NOTE_COUNTER)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    ).one()
+    number = counter.next_value
+    counter.next_value += 1
+    return number
 
 
 def _require_draft(note: DeliveryNote, action: str) -> None:

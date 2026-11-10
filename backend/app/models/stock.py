@@ -56,11 +56,26 @@ class StockLedgerEntry(Base):
             name="quantity_sign_matches_type",
         ),
         CheckConstraint("unit_cost >= 0", name="unit_cost_non_negative"),
+        # Deliveries (and their reversals) always point at the note line they belong to;
+        # nothing else does.
+        CheckConstraint(
+            "(entry_type IN ('delivery', 'delivery_reversal'))"
+            " = (delivery_note_line_id IS NOT NULL)",
+            name="delivery_has_note_line",
+        ),
         CheckConstraint(
             "(quantity > 0 AND value >= 0) OR (quantity < 0 AND value <= 0)",
             name="value_sign_matches_quantity",
         ),
         Index("ix_stock_ledger_entries_item_id_id", "item_id", "id"),
+        # A note line is delivered at most once: a second confirmation can never
+        # deduct the same line again, whatever the application does.
+        Index(
+            "uq_stock_ledger_entries_one_delivery_per_line",
+            "delivery_note_line_id",
+            unique=True,
+            postgresql_where=text("entry_type = 'delivery'"),
+        ),
         # At most one opening entry per item, enforced by the database.
         Index(
             "uq_stock_ledger_entries_one_opening_per_item",
@@ -81,6 +96,7 @@ class StockLedgerEntry(Base):
         DateTime(timezone=True), server_default=func.now()
     )
     note: Mapped[str | None] = mapped_column(Text)
+    delivery_note_line_id: Mapped[int | None] = mapped_column(ForeignKey("delivery_note_lines.id"))
 
 
 class ItemBalance(Base):

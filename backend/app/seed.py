@@ -1,7 +1,7 @@
 """Fill the dev database with realistic sample data.
 
     python -m app.seed            # only into an empty database
-    python -m app.seed --reset    # wipe items, stock and customers first
+    python -m app.seed --reset    # wipe items, stock, customers and delivery notes first
 
 Item names are the client's real product list; every quantity, cost and
 customer is invented. Stock goes through the real stock service, so the sample
@@ -90,15 +90,20 @@ def check_can_seed(session: Session, reset: bool) -> None:
 
 
 def wipe(session: Session) -> None:
-    """Delete all items, stock and customers. Units stay: they come from a migration.
+    """Delete all items, stock, customers and delivery notes, and restart numbering.
+    Units stay: they come from a migration.
 
     TRUNCATE skips the ledger's append-only trigger, which only guards row-by-row
     UPDATE and DELETE. That is acceptable for a dev tool, and never used in production.
     """
     session.execute(
-        text("TRUNCATE stock_ledger_entries, item_balances, items, customers RESTART IDENTITY")
+        text(
+            "TRUNCATE stock_ledger_entries, item_balances, delivery_note_lines, delivery_notes,"
+            " items, customers RESTART IDENTITY"
+        )
     )
     session.execute(text("ALTER SEQUENCE customer_code_seq RESTART"))
+    session.execute(text("UPDATE document_counters SET next_value = 1"))
 
 
 def seed(session: Session) -> None:

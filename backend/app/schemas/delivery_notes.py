@@ -90,6 +90,10 @@ class DeliveryNoteLineRead(BaseModel):
     quantity: Decimal
     unit_price: Decimal
     line_total: Decimal  # SAR, rounded to 2 decimal places
+    # Once confirmed: what the stock cost (average cost at that moment) and the
+    # profit on this line. None for drafts.
+    cost: Decimal | None
+    profit: Decimal | None
 
 
 class DeliveryNoteRead(BaseModel):
@@ -97,11 +101,16 @@ class DeliveryNoteRead(BaseModel):
     number: int | None  # assigned when confirmed
     status: str
     customer: CustomerSummary
+    # The name to print: as it was when confirmed, or the current name for a draft.
+    customer_name: str
+    confirmed_at: datetime | None
     po_number: str
     delivery_date: date
     delivery_location: str | None
     lines: list[DeliveryNoteLineRead]
     total: Decimal  # SAR, rounded to 2 decimal places
+    total_cost: Decimal | None  # None for drafts
+    profit: Decimal | None  # None for drafts
     created_at: datetime
     updated_at: datetime
 
@@ -111,6 +120,7 @@ class DeliveryNoteSummary(BaseModel):
     number: int | None
     status: str
     customer: CustomerSummary
+    customer_name: str
     po_number: str
     delivery_date: date
     line_count: int

@@ -100,6 +100,39 @@ def record_adjustment(
     return _post(session, item_id, EntryType.ADJUSTMENT, quantity, unit_cost, occurred_on, note)
 
 
+def record_delivery(
+    session: Session,
+    item_id: int,
+    quantity: Decimal,
+    occurred_on: date,
+    delivery_note_line_id: int,
+) -> StockLedgerEntry:
+    """Stock leaving on a confirmed delivery note, at the current average cost.
+
+    `quantity` is the positive amount delivered; the entry stores it negative.
+    """
+    return _post(
+        session,
+        item_id,
+        EntryType.DELIVERY,
+        -quantity,
+        None,
+        occurred_on,
+        None,
+        delivery_note_line_id=delivery_note_line_id,
+    )
+
+
+def lock_balances(session: Session, item_ids: list[int]) -> dict[int, ItemBalance]:
+    """Lock several items' balance rows, always in ascending item id order.
+
+    Everything that locks more than one item goes through here. With one fixed
+    order, two transactions can never each hold a row the other is waiting
+    for (a deadlock): whoever gets the lowest id first gets the rest after it.
+    """
+    return {item_id: _lock_balance(session, item_id) for item_id in sorted(set(item_ids))}
+
+
 def _post(
     session: Session,
     item_id: int,
@@ -108,6 +141,8 @@ def _post(
     unit_cost: Decimal | None,
     occurred_on: date | None,
     note: str | None,
+    *,
+    delivery_note_line_id: int | None = None,
 ) -> StockLedgerEntry:
     item = get_item_or_404(session, item_id)
     if not item.is_active:
@@ -138,6 +173,7 @@ def _post(
         value=value,
         occurred_on=occurred_on,
         note=note,
+        delivery_note_line_id=delivery_note_line_id,
     )
     session.add(entry)
     balance.quantity += quantity
