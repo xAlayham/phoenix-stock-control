@@ -25,6 +25,14 @@ SessionLocal = sessionmaker(bind=engine)
 
 
 def get_session() -> Iterator[Session]:
-    """FastAPI dependency: one session per request, closed afterwards."""
+    """FastAPI dependency: one session per request, closed afterwards.
+
+    If the request fails, everything it changed is rolled back explicitly, so
+    a half-finished change can never be committed by later code.
+    """
     with SessionLocal() as session:
-        yield session
+        try:
+            yield session
+        except Exception:
+            session.rollback()
+            raise

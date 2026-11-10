@@ -56,8 +56,20 @@ def session(engine: Engine) -> Iterator[Session]:
 
 @pytest.fixture
 def client(session: Session) -> Iterator[TestClient]:
-    """HTTP client for the app, using the rolled-back test session."""
-    app.dependency_overrides[get_session] = lambda: session
+    """HTTP client for the app, using the rolled-back test session.
+
+    Like the real get_session, a failed request rolls back its own changes
+    (to the savepoint the session is at), so tests see what production would.
+    """
+
+    def test_session() -> Iterator[Session]:
+        try:
+            yield session
+        except Exception:
+            session.rollback()
+            raise
+
+    app.dependency_overrides[get_session] = test_session
     try:
         with TestClient(app) as client:
             yield client

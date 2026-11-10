@@ -1,0 +1,154 @@
+from decimal import ROUND_HALF_UP, Decimal
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, Query, Response, status
+from sqlalchemy import select
+
+from app.api.deps import SessionDep
+from app.errors import AppError
+from app.models import DeliveryNote
+from app.schemas.delivery_notes import (
+    CustomerSummary,
+    DeliveryNoteCreate,
+    DeliveryNoteLineRead,
+    DeliveryNotePage,
+    DeliveryNoteRead,
+    DeliveryNoteSummary,
+    DeliveryNoteUpdate,
+    ItemSummary,
+)
+from app.services import delivery_notes as service
+
+router = APIRouter(prefix="/delivery-notes", tags=["delivery notes"])
+
+SAR = Decimal("0.01")
+
+
+def _sar(value: Decimal) -> Decimal:
+    return value.quantize(SAR, ROUND_HALF_UP)
+
+
+def _customer_ref(customer_id: int | None, customer_name: str | None) -> service.CustomerRef:
+    if (customer_id is None) == (customer_name is None):
+        raise AppError(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "customer_required",
+            "Give either customer_id or customer_name, not both",
+        )
+    return service.CustomerRef(id=customer_id, name=customer_name)
+
+
+def _lines(lines) -> list[service.LineInput]:
+    return [service.LineInput(line.item_id, line.quantity, line.unit_price) for line in lines]
+
+
+def _read(note: DeliveryNote) -> DeliveryNoteRead:
+    return DeliveryNoteRead(
+        id=note.id,
+        number=note.number,
+        status=note.status,
+        customer=CustomerSummary.model_validate(note.customer),
+        po_number=note.po_number,
+        delivery_date=note.delivery_date,
+        delivery_location=note.delivery_location,
+        lines=[
+            DeliveryNoteLineRead(
+                line_no=line.line_no,
+                item=ItemSummary.model_validate(line.item),
+                quantity=line.quantity,
+                unit_price=line.unit_price,
+                line_total=_sar(service.line_total(line)),
+            )
+            for line in note.lines
+        ],
+        total=_sar(service.note_total(note)),
+        created_at=note.created_at,
+        updated_at=note.updated_at,
+    )
+
+
+@router.get("", response_model=DeliveryNotePage)
+def list_delivery_notes(
+    session: SessionDep,
+    status_: Annotated[
+        Literal["draft", "confirmed", "cancelled"] | None, Query(alias="status")
+    ] = None,
+    customer_id: int | None = None,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    before_id: int | None = None,
+) -> DeliveryNotePage:
+    """Newest first. Filter by status and/or customer; page with `before_id`."""
+    stmt = select(DeliveryNote).order_by(DeliveryNote.id.desc()).limit(limit + 1)
+    if status_ is not None:
+        stmt = stmt.where(DeliveryNote.status == status_)
+    if customer_id is not None:
+        stmt = stmt.where(DeliveryNote.customer_id == customer_id)
+    if before_id is not None:
+        stmt = stmt.where(DeliveryNote.id < before_id)
+    notes = list(session.scalars(stmt))
+    page = notes[:limit]
+    return DeliveryNotePage(
+        items=[
+            DeliveryNoteSummary(
+                id=note.id,
+                number=note.number,
+                status=note.status,
+                customer=CustomerSummary.model_validate(note.customer),
+                po_number=note.po_number,
+                delivery_date=note.delivery_date,
+                line_count=len(note.lines),
+                total=_sar(service.note_total(note)),
+            )
+            for note in page
+        ],
+        next_before_id=page[-1].id if len(notes) > limit else None,
+    )
+
+
+@router.post("", response_model=DeliveryNoteRead, status_code=status.HTTP_201_CREATED)
+def create_delivery_note(payload: DeliveryNoteCreate, session: SessionDep) -> DeliveryNoteRead:
+    note = service.create_draft(
+        session,
+        _customer_ref(payload.customer_id, payload.customer_name),
+        po_number=payload.po_number,
+        lines=_lines(payload.lines),
+        delivery_date=payload.delivery_date,
+        delivery_location=payload.delivery_location,
+    )
+    session.commit()
+    return _read(note)
+
+
+@router.get("/{note_id}", response_model=DeliveryNoteRead)
+def get_delivery_note(note_id: int, session: SessionDep) -> DeliveryNoteRead:
+    return _read(service.get_note_or_404(session, note_id))
+
+
+@router.patch("/{note_id}", response_model=DeliveryNoteRead)
+def update_delivery_note(
+    note_id: int, payload: DeliveryNoteUpdate, session: SessionDep
+) -> DeliveryNoteRead:
+    note = service.get_note_or_404(session, note_id)
+    sent = payload.model_fields_set
+    customer = None
+    if "customer_id" in sent or "customer_name" in sent:
+        customer = _customer_ref(payload.customer_id, payload.customer_name)
+    service.update_draft(
+        session,
+        note,
+        customer=customer,
+        po_number=payload.po_number,
+        delivery_date=payload.delivery_date,
+        delivery_location=payload.delivery_location,
+        clear_location="delivery_location" in sent and payload.delivery_location is None,
+        lines=_lines(payload.lines) if payload.lines is not None else None,
+    )
+    session.commit()
+    return _read(note)
+
+
+@router.delete("/{note_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_delivery_note(note_id: int, session: SessionDep) -> Response:
+    service.delete_draft(session, service.get_note_or_404(session, note_id))
+    session.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
