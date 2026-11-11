@@ -1,4 +1,5 @@
 import type { Customer } from '../api/customers'
+import type { DeliveryNoteSummary } from '../api/deliveryNotes'
 import type { ItemWithStock, Unit } from '../api/items'
 import type { Movement } from '../api/stock'
 
@@ -55,6 +56,21 @@ export function customer(overrides: Partial<Customer> = {}): Customer {
     is_active: true,
     created_at: '2026-11-07T10:00:00Z',
     updated_at: '2026-11-07T10:00:00Z',
+    ...overrides,
+  }
+}
+
+export function noteSummary(overrides: Partial<DeliveryNoteSummary> = {}): DeliveryNoteSummary {
+  return {
+    id: 1,
+    number: 1,
+    status: 'confirmed',
+    customer: { id: 1, code: 1, name: 'Al Noor Trading' },
+    customer_name: 'Al Noor Trading',
+    po_number: 'PO-1001',
+    delivery_date: '2026-11-07',
+    line_count: 2,
+    total: '1365.00',
     ...overrides,
   }
 }

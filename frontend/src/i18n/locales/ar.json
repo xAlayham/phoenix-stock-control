@@ -5,7 +5,8 @@
   },
   "nav": {
     "items": "الأصناف",
-    "customers": "العملاء"
+    "customers": "العملاء",
+    "deliveryNotes": "سندات التسليم"
   },
   "pages": {
     "notFound": "الصفحة غير موجودة.",
@@ -177,6 +178,28 @@
       "contact": "الشخص المسؤول",
       "phone": "الهاتف",
       "email": "البريد الإلكتروني"
+    }
+  },
+  "deliveryNotes": {
+    "empty": "لا توجد سندات تسليم بعد.",
+    "noMatches": "لا توجد سندات تسليم بهذه الحالة.",
+    "draft": "مسودة",
+    "filter": {
+      "all": "الكل"
+    },
+    "statuses": {
+      "draft": "مسودة",
+      "confirmed": "مؤكد",
+      "cancelled": "ملغى"
+    },
+    "columns": {
+      "number": "الرقم",
+      "date": "التاريخ",
+      "customer": "العميل",
+      "po": "رقم طلب الشراء",
+      "lines": "الأصناف",
+      "total": "الإجمالي (ريال)",
+      "status": "الحالة"
     }
   }
 }

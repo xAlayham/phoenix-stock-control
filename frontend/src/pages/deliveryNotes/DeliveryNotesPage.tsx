@@ -1,0 +1,117 @@
+import { Alert, Button, Loader, SegmentedControl, Stack, Table, Text, Title } from '@mantine/core'
+import { useInfiniteQuery } from '@tanstack/react-query'
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+
+import {
+  type DeliveryNoteStatus,
+  type DeliveryNoteSummary,
+  listDeliveryNotes,
+} from '../../api/deliveryNotes'
+import { errorMessage } from '../../api/errors'
+import { formatDate, formatMoney } from '../../format'
+import { StatusBadge } from './StatusBadge'
+
+type Filter = DeliveryNoteStatus | 'all'
+
+export function DeliveryNotesPage() {
+  const { t } = useTranslation()
+  const [filter, setFilter] = useState<Filter>('all')
+  const status = filter === 'all' ? undefined : filter
+
+  const notes = useInfiniteQuery({
+    queryKey: ['delivery-notes', { status }],
+    queryFn: ({ pageParam }) => listDeliveryNotes({ status, beforeId: pageParam }),
+    initialPageParam: undefined as number | undefined,
+    getNextPageParam: (lastPage) => lastPage.next_before_id ?? undefined,
+  })
+  const rows = notes.data?.pages.flatMap((page) => page.items) ?? []
+
+  return (
+    <Stack>
+      <Title order={2}>{t('nav.deliveryNotes')}</Title>
+
+      <SegmentedControl
+        style={{ alignSelf: 'flex-start' }}
+        value={filter}
+        onChange={(value) => setFilter(value as Filter)}
+        data={[
+          { value: 'all', label: t('deliveryNotes.filter.all') },
+          { value: 'draft', label: t('deliveryNotes.statuses.draft') },
+          { value: 'confirmed', label: t('deliveryNotes.statuses.confirmed') },
+          { value: 'cancelled', label: t('deliveryNotes.statuses.cancelled') },
+        ]}
+      />
+
+      {notes.isPending ? (
+        <Loader />
+      ) : notes.isError ? (
+        <Alert color="red" title={errorMessage(t, notes.error)}>
+          <Button variant="light" color="red" size="xs" onClick={() => void notes.refetch()}>
+            {t('common.retry')}
+          </Button>
+        </Alert>
+      ) : rows.length === 0 ? (
+        <Text c="dimmed">{status ? t('deliveryNotes.noMatches') : t('deliveryNotes.empty')}</Text>
+      ) : (
+        <>
+          <NotesTable notes={rows} />
+          {notes.hasNextPage && (
+            <Button
+              variant="default"
+              onClick={() => void notes.fetchNextPage()}
+              loading={notes.isFetchingNextPage}
+              style={{ alignSelf: 'center' }}
+            >
+              {t('common.loadMore')}
+            </Button>
+          )}
+        </>
+      )}
+    </Stack>
+  )
+}
+
+function NotesTable({ notes }: { notes: DeliveryNoteSummary[] }) {
+  const { t, i18n } = useTranslation()
+  return (
+    <Table.ScrollContainer minWidth={720}>
+      <Table highlightOnHover>
+        <Table.Thead>
+          <Table.Tr>
+            <Table.Th>{t('deliveryNotes.columns.number')}</Table.Th>
+            <Table.Th>{t('deliveryNotes.columns.date')}</Table.Th>
+            <Table.Th>{t('deliveryNotes.columns.customer')}</Table.Th>
+            <Table.Th>{t('deliveryNotes.columns.po')}</Table.Th>
+            <Table.Th ta="end">{t('deliveryNotes.columns.lines')}</Table.Th>
+            <Table.Th ta="end">{t('deliveryNotes.columns.total')}</Table.Th>
+            <Table.Th>{t('deliveryNotes.columns.status')}</Table.Th>
+          </Table.Tr>
+        </Table.Thead>
+        <Table.Tbody>
+          {notes.map((note) => (
+            <Table.Tr key={note.id} c={note.status === 'cancelled' ? 'dimmed' : undefined}>
+              <Table.Td fw={500}>
+                {note.number ?? (
+                  <Text span size="sm" c="dimmed">
+                    {t('deliveryNotes.draft')}
+                  </Text>
+                )}
+              </Table.Td>
+              <Table.Td style={{ whiteSpace: 'nowrap' }}>
+                {formatDate(note.delivery_date, i18n.language)}
+              </Table.Td>
+              <Table.Td dir="auto">{note.customer_name}</Table.Td>
+              <Table.Td dir="ltr">{note.po_number}</Table.Td>
+              <Table.Td ta="end">{note.line_count}</Table.Td>
+              <Table.Td ta="end">{formatMoney(note.total)}</Table.Td>
+              <Table.Td>
+                <StatusBadge status={note.status} />
+              </Table.Td>
+            </Table.Tr>
+          ))}
+        </Table.Tbody>
+      </Table>
+    </Table.ScrollContainer>
+  )
+}

@@ -5,7 +5,8 @@
   },
   "nav": {
     "items": "Items",
-    "customers": "Customers"
+    "customers": "Customers",
+    "deliveryNotes": "Delivery notes"
   },
   "pages": {
     "notFound": "Page not found.",
@@ -177,6 +178,28 @@
       "contact": "Contact person",
       "phone": "Phone",
       "email": "Email"
+    }
+  },
+  "deliveryNotes": {
+    "empty": "No delivery notes yet.",
+    "noMatches": "No delivery notes with this status.",
+    "draft": "Draft",
+    "filter": {
+      "all": "All"
+    },
+    "statuses": {
+      "draft": "Draft",
+      "confirmed": "Confirmed",
+      "cancelled": "Cancelled"
+    },
+    "columns": {
+      "number": "No.",
+      "date": "Date",
+      "customer": "Customer",
+      "po": "PO number",
+      "lines": "Items",
+      "total": "Total (SAR)",
+      "status": "Status"
     }
   }
 }
