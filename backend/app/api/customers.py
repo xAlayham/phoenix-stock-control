@@ -6,8 +6,8 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import SessionDep
 from app.errors import AppError
-from app.models import Customer
-from app.schemas.customers import CustomerCreate, CustomerRead, CustomerUpdate
+from app.models import Customer, DeliveryNote, DeliveryNoteLine, DeliveryNoteStatus
+from app.schemas.customers import CustomerCreate, CustomerRead, CustomerUpdate, LastPriceRead
 
 router = APIRouter(prefix="/customers", tags=["customers"])
 
@@ -64,6 +64,48 @@ def update_customer(customer_id: int, payload: CustomerUpdate, session: SessionD
         setattr(customer, field, value)
     session.commit()
     return customer
+
+
+@router.get("/{customer_id}/last-price", response_model=LastPriceRead)
+def get_last_price(customer_id: int, item_id: int, session: SessionDep) -> LastPriceRead:
+    """The unit price on this customer's most recent confirmed delivery of the item.
+
+    Used to pre-fill the price on a new delivery note line. Drafts and cancelled
+    notes don't count: only prices the customer actually accepted.
+    """
+    _get_customer_or_404(session, customer_id)
+    row = session.execute(
+        select(
+            DeliveryNoteLine.unit_price,
+            DeliveryNote.id,
+            DeliveryNote.number,
+            DeliveryNote.delivery_date,
+        )
+        .join(DeliveryNote, DeliveryNoteLine.delivery_note_id == DeliveryNote.id)
+        .where(
+            DeliveryNote.customer_id == customer_id,
+            DeliveryNote.status == DeliveryNoteStatus.CONFIRMED,
+            DeliveryNoteLine.item_id == item_id,
+        )
+        .order_by(DeliveryNote.confirmed_at.desc(), DeliveryNote.id.desc())
+        .limit(1)
+    ).first()
+    if row is None:
+        return LastPriceRead(
+            item_id=item_id,
+            unit_price=None,
+            delivery_note_id=None,
+            delivery_note_number=None,
+            delivery_date=None,
+        )
+    unit_price, note_id, number, delivery_date = row
+    return LastPriceRead(
+        item_id=item_id,
+        unit_price=unit_price,
+        delivery_note_id=note_id,
+        delivery_note_number=number,
+        delivery_date=delivery_date,
+    )
 
 
 @router.post("/{customer_id}/deactivate", response_model=CustomerRead)

@@ -21,6 +21,9 @@ const FIELD_OF_CODE: Record<string, string> = {
   insufficient_stock: 'quantity',
   unit_cost_required: 'unit_cost',
   date_in_future: 'occurred_on',
+  customer_ambiguous: 'customer',
+  customer_inactive: 'customer',
+  customer_not_found: 'customer',
 }
 
 /**

@@ -38,7 +38,8 @@ export function mockApi(routes: Record<string, Handler | Reply>) {
     if (!route) throw new Error(`Unexpected API call: ${call.method} ${call.path}`)
     const [status, body] =
       typeof route.handler === 'function' ? await route.handler(call) : route.handler
-    return new Response(JSON.stringify(body), { status })
+    // A 204 (No Content) response can't have a body.
+    return new Response(status === 204 ? null : JSON.stringify(body), { status })
   })
   vi.stubGlobal('fetch', fetch)
   return { calls }

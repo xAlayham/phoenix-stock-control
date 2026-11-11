@@ -1,6 +1,6 @@
 import { AppShell, Burger, Group, NavLink, Title } from '@mantine/core'
 import { useDisclosure } from '@mantine/hooks'
-import { IconPackage, IconUsers } from '@tabler/icons-react'
+import { IconPackage, IconTruckDelivery, IconUsers } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
 import { NavLink as RouterNavLink, Outlet } from 'react-router'
 
@@ -8,6 +8,7 @@ import { LanguageSwitch } from './LanguageSwitch'
 
 const NAV = [
   { to: '/items', label: 'nav.items', icon: IconPackage },
+  { to: '/delivery-notes', label: 'nav.deliveryNotes', icon: IconTruckDelivery },
   { to: '/customers', label: 'nav.customers', icon: IconUsers },
 ] as const
 
