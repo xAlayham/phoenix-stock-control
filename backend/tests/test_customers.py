@@ -242,3 +242,88 @@ def test_deactivate_missing_customer_is_404(client):
 
     assert response.status_code == 404
     assert response.json()["error"]["code"] == "customer_not_found"
+
+
+# Last price, for pre-filling delivery note lines
+
+
+@pytest.fixture
+def priced(client, create_item):
+    """A customer, an item with stock, and a helper to confirm a sale at a price."""
+    item = create_item(code=1, name_en="Cumin")
+    client.post(f"/items/{item['id']}/receipts", json={"quantity": "1000", "unit_cost": "10"})
+    customer = client.post("/customers", json={"name": "Al Noor"}).json()
+
+    def sell(unit_price, confirm=True, buyer=customer):
+        note = client.post(
+            "/delivery-notes",
+            json={
+                "customer_id": buyer["id"],
+                "po_number": "PO",
+                "lines": [{"item_id": item["id"], "quantity": "1", "unit_price": unit_price}],
+            },
+        ).json()
+        if confirm:
+            note = client.post(f"/delivery-notes/{note['id']}/confirm").json()
+        return note
+
+    return customer, item, sell
+
+
+def last_price(client, customer, item):
+    response = client.get(f"/customers/{customer['id']}/last-price", params={"item_id": item["id"]})
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def test_last_price_is_from_the_most_recent_confirmed_note(client, priced):
+    customer, item, sell = priced
+    sell("15")
+    latest = sell("16.50")
+
+    body = last_price(client, customer, item)
+
+    assert body["unit_price"] == "16.5000"
+    assert body["delivery_note_number"] == latest["number"]
+    assert body["delivery_note_id"] == latest["id"]
+
+
+def test_last_price_is_empty_when_never_sold(client, priced):
+    customer, item, _ = priced
+
+    assert last_price(client, customer, item) == {
+        "item_id": item["id"],
+        "unit_price": None,
+        "delivery_note_id": None,
+        "delivery_note_number": None,
+        "delivery_date": None,
+    }
+
+
+def test_last_price_ignores_drafts_and_cancelled_notes(client, priced):
+    customer, item, sell = priced
+    sell("15")
+    sell("99", confirm=False)  # a draft
+    cancelled = sell("88")
+    client.post(f"/delivery-notes/{cancelled['id']}/cancel", json={"reason": "refused"})
+
+    assert last_price(client, customer, item)["unit_price"] == "15.0000"
+
+
+def test_last_price_is_per_customer(client, priced):
+    customer, item, sell = priced
+    other = client.post("/customers", json={"name": "Zahra Foods"}).json()
+    sell("15")
+    sell("20", buyer=other)
+
+    assert last_price(client, customer, item)["unit_price"] == "15.0000"
+    assert last_price(client, other, item)["unit_price"] == "20.0000"
+
+
+def test_last_price_for_missing_customer_is_404(client, priced):
+    _, item, _ = priced
+
+    response = client.get("/customers/999999/last-price", params={"item_id": item["id"]})
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "customer_not_found"

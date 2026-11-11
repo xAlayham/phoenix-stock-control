@@ -25,7 +25,8 @@
     "showInactive": "Show inactive",
     "back": "Back",
     "loadMore": "Load more",
-    "optional": "optional"
+    "optional": "optional",
+    "delete": "Delete"
   },
   "items": {
     "new": "New item",
@@ -78,7 +79,11 @@
       "unit_cost_required": "Enter a cost: there's no stock to take the average from",
       "date_in_future": "The date can't be in the future",
       "item_inactive": "This item is inactive",
-      "customer_not_found": "This customer no longer exists"
+      "customer_not_found": "This customer no longer exists",
+      "customer_ambiguous": "Several customers have this name: pick one from the list",
+      "customer_inactive": "This customer is inactive",
+      "delivery_note_not_draft": "Only a draft can be changed",
+      "delivery_note_not_found": "This delivery note doesn't exist"
     },
     "fields": {
       "invalid": "Not a valid value",
@@ -200,6 +205,38 @@
       "lines": "Items",
       "total": "Total (SAR)",
       "status": "Status"
-    }
+    },
+    "new": "New delivery note",
+    "editTitle": "Edit draft",
+    "notDraft": "Only drafts can be edited. This note is {{status}}.",
+    "saved": "Draft saved",
+    "deleted": "Draft deleted",
+    "confirmDelete": {
+      "title": "Delete this draft?",
+      "body": "The draft for {{customer}} (PO {{po}}) will be deleted. Nothing else changes: drafts never move stock."
+    },
+    "fields": {
+      "customer": "Customer",
+      "customerPlaceholder": "Type to search, or enter a new name",
+      "newCustomer": "A new customer named \"{{name}}\" will be created.",
+      "po": "PO number",
+      "date": "Delivery date",
+      "location": "Delivery location",
+      "locationHint": "Leave empty to use the customer's address.",
+      "lines": "Items",
+      "item": "Item",
+      "itemPlaceholder": "Pick an item",
+      "quantity": "Quantity",
+      "unitPrice": "Unit price (SAR)",
+      "lineTotal": "Line total",
+      "total": "Total"
+    },
+    "addLine": "Add item",
+    "removeLine": "Remove item {{n}}",
+    "maxLines": "A delivery note can have up to {{max}} items.",
+    "inStock": "In stock: {{quantity}} {{unit}}",
+    "overStock": "Only {{quantity}} {{unit}} in stock: confirming will fail unless more arrives.",
+    "lastPrice": "Last price for this customer: {{price}} (note {{number}}, {{date}})",
+    "draftHint": "Saving keeps this as a draft: no stock moves and no number is assigned until it's confirmed."
   }
 }

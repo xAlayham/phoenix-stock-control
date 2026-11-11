@@ -2,6 +2,7 @@ import { Navigate, type RouteObject } from 'react-router'
 
 import { AppLayout } from './layout/AppLayout'
 import { CustomersPage } from './pages/customers/CustomersPage'
+import { DeliveryNoteFormPage } from './pages/deliveryNotes/DeliveryNoteFormPage'
 import { DeliveryNotesPage } from './pages/deliveryNotes/DeliveryNotesPage'
 import { ItemPage } from './pages/items/ItemPage'
 import { ItemsPage } from './pages/items/ItemsPage'
@@ -15,6 +16,8 @@ export const routes: RouteObject[] = [
       { path: 'items', element: <ItemsPage /> },
       { path: 'items/:itemId', element: <ItemPage /> },
       { path: 'delivery-notes', element: <DeliveryNotesPage /> },
+      { path: 'delivery-notes/new', element: <DeliveryNoteFormPage /> },
+      { path: 'delivery-notes/:noteId/edit', element: <DeliveryNoteFormPage /> },
       { path: 'customers', element: <CustomersPage /> },
       { path: '*', element: <NotFound /> },
     ],

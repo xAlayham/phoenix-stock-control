@@ -51,6 +51,12 @@ describe('api client', () => {
     })
   })
 
+  it('returns nothing for a 204 No Content response', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 204 })))
+
+    await expect(api('/delivery-notes/1', { method: 'DELETE' })).resolves.toBeUndefined()
+  })
+
   it('turns the backend error format into an ApiError with its code', async () => {
     vi.stubGlobal(
       'fetch',

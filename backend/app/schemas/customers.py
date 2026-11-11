@@ -1,4 +1,5 @@
-from datetime import datetime
+from datetime import date, datetime
+from decimal import Decimal
 from typing import Annotated, Any
 
 from pydantic import (
@@ -91,3 +92,16 @@ class CustomerRead(BaseModel):
     is_active: bool
     created_at: datetime
     updated_at: datetime
+
+
+class LastPriceRead(BaseModel):
+    """The price this customer last paid for an item, on a confirmed delivery note.
+
+    All fields after item_id are None when the customer never bought the item.
+    """
+
+    item_id: int
+    unit_price: Decimal | None
+    delivery_note_id: int | None
+    delivery_note_number: int | None
+    delivery_date: date | None

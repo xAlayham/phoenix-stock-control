@@ -71,3 +71,42 @@ export const listDeliveryNotes = (params: {
       before_id: params.beforeId,
     },
   })
+
+/** Lines as sent to the API: one item at most once, at most 8 lines. */
+export interface LineInput {
+  item_id: number
+  quantity: string
+  unit_price: string
+}
+
+/** Give the customer as an id (picked from the list) or a typed name (found or created). */
+export interface DeliveryNoteInput {
+  customer_id?: number
+  customer_name?: string
+  po_number: string
+  delivery_date: string
+  delivery_location: string // "" means: the customer's address (new) / clear it (edit)
+  lines: LineInput[]
+}
+
+export interface LastPrice {
+  item_id: number
+  unit_price: string | null
+  delivery_note_id: number | null
+  delivery_note_number: number | null
+  delivery_date: string | null
+}
+
+export const getDeliveryNote = (id: number) => api<DeliveryNote>(`/delivery-notes/${id}`)
+
+export const createDeliveryNote = (input: DeliveryNoteInput, idempotencyKey: string) =>
+  api<DeliveryNote>('/delivery-notes', { method: 'POST', body: input, idempotencyKey })
+
+export const updateDeliveryNote = (id: number, input: DeliveryNoteInput) =>
+  api<DeliveryNote>(`/delivery-notes/${id}`, { method: 'PATCH', body: input })
+
+export const deleteDeliveryNote = (id: number) =>
+  api<void>(`/delivery-notes/${id}`, { method: 'DELETE' })
+
+export const getLastPrice = (customerId: number, itemId: number) =>
+  api<LastPrice>(`/customers/${customerId}/last-price`, { query: { item_id: itemId } })
