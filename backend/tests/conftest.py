@@ -114,7 +114,7 @@ def new_session(engine: Engine) -> Iterator[Callable[[], Session]]:
         connection.execute(
             text(
                 "TRUNCATE stock_ledger_entries, item_balances, delivery_note_lines,"
-                " delivery_notes, items, customers RESTART IDENTITY CASCADE"
+                " delivery_notes, items, customers, idempotency_records RESTART IDENTITY CASCADE"
             )
         )
         connection.execute(text("ALTER SEQUENCE customer_code_seq RESTART"))

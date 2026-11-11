@@ -42,6 +42,11 @@ export interface RequestOptions {
   method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'
   query?: Query
   body?: unknown
+  /**
+   * Sent as the Idempotency-Key header. Use one key per user action and reuse it
+   * for retries of that action: the server then does the action at most once.
+   */
+  idempotencyKey?: string
 }
 
 function buildUrl(path: string, query?: Query): string {
@@ -67,12 +72,15 @@ async function toApiError(response: Response): Promise<ApiError> {
 }
 
 export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { method = 'GET', query, body } = options
+  const { method = 'GET', query, body, idempotencyKey } = options
+  const headers: Record<string, string> = {}
+  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey
   let response: Response
   try {
     response = await fetch(buildUrl(path, query), {
       method,
-      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+      headers: Object.keys(headers).length > 0 ? headers : undefined,
       body: body === undefined ? undefined : JSON.stringify(body),
     })
   } catch (cause) {

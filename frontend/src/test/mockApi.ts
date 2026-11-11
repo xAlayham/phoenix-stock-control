@@ -5,6 +5,7 @@ export interface ApiCall {
   path: string
   query: Record<string, string>
   body: unknown
+  headers: Record<string, string>
 }
 
 type Reply = [status: number, body: unknown]
@@ -30,6 +31,7 @@ export function mockApi(routes: Record<string, Handler | Reply>) {
       path: url.pathname.replace(/^\/api/, ''),
       query: Object.fromEntries(url.searchParams),
       body: init?.body ? JSON.parse(String(init.body)) : undefined,
+      headers: (init?.headers as Record<string, string> | undefined) ?? {},
     }
     calls.push(call)
     const route = compiled.find((r) => r.method === call.method && r.regex.test(call.path))

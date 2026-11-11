@@ -8,6 +8,7 @@ from app.models.delivery_note import (
     DeliveryNoteLine,
     DeliveryNoteStatus,
 )
+from app.models.idempotency import IdempotencyRecord
 from app.models.item import Item
 from app.models.stock import EntryType, ItemBalance, StockLedgerEntry
 from app.models.unit import Unit
@@ -21,6 +22,7 @@ __all__ = [
     "DeliveryNoteStatus",
     "DocumentCounter",
     "EntryType",
+    "IdempotencyRecord",
     "Item",
     "ItemBalance",
     "StockLedgerEntry",

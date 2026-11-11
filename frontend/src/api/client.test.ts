@@ -38,6 +38,19 @@ describe('api client', () => {
     expect(init.body).toBe('{"code":7}')
   })
 
+  it('sends an idempotency key as a header when given one', async () => {
+    const fetch = respond(201, { id: 7 })
+    vi.stubGlobal('fetch', fetch)
+
+    await api('/items/1/receipts', { method: 'POST', body: {}, idempotencyKey: 'abc-123' })
+
+    const [, init] = fetch.mock.calls[0]
+    expect(init.headers).toEqual({
+      'Content-Type': 'application/json',
+      'Idempotency-Key': 'abc-123',
+    })
+  })
+
   it('turns the backend error format into an ApiError with its code', async () => {
     vi.stubGlobal(
       'fetch',

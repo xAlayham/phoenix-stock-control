@@ -2,9 +2,10 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Annotated
 
 from fastapi import APIRouter, Query, status
+from fastapi.responses import JSONResponse
 
 from app.api.deps import SessionDep
-from app.models import StockLedgerEntry
+from app.api.idempotency import IdempotencyKey, fingerprint, run_idempotent
 from app.schemas.stock import (
     AdjustmentCreate,
     InboundStockCreate,
@@ -20,31 +21,59 @@ router = APIRouter(prefix="/items/{item_id}", tags=["stock"])
 SAR = Decimal("0.01")
 
 
+# Stock movements accept an Idempotency-Key: two identical receipts are both
+# valid, so only the key can tell a retry from a genuine second delivery.
+
+
 @router.post("/opening-stock", response_model=StockEntryRead, status_code=status.HTTP_201_CREATED)
 def record_opening_stock(
-    item_id: int, payload: InboundStockCreate, session: SessionDep
-) -> StockLedgerEntry:
-    entry = stock.record_opening_stock(session, item_id, **payload.model_dump())
-    session.commit()
-    return entry
+    item_id: int,
+    payload: InboundStockCreate,
+    session: SessionDep,
+    idempotency_key: IdempotencyKey = None,
+) -> JSONResponse:
+    return run_idempotent(
+        session,
+        idempotency_key,
+        fingerprint(f"POST /items/{item_id}/opening-stock", payload),
+        lambda: stock.record_opening_stock(session, item_id, **payload.model_dump()),
+        StockEntryRead.model_validate,
+        status.HTTP_201_CREATED,
+    )
 
 
 @router.post("/receipts", response_model=StockEntryRead, status_code=status.HTTP_201_CREATED)
 def record_receipt(
-    item_id: int, payload: InboundStockCreate, session: SessionDep
-) -> StockLedgerEntry:
-    entry = stock.record_receipt(session, item_id, **payload.model_dump())
-    session.commit()
-    return entry
+    item_id: int,
+    payload: InboundStockCreate,
+    session: SessionDep,
+    idempotency_key: IdempotencyKey = None,
+) -> JSONResponse:
+    return run_idempotent(
+        session,
+        idempotency_key,
+        fingerprint(f"POST /items/{item_id}/receipts", payload),
+        lambda: stock.record_receipt(session, item_id, **payload.model_dump()),
+        StockEntryRead.model_validate,
+        status.HTTP_201_CREATED,
+    )
 
 
 @router.post("/adjustments", response_model=StockEntryRead, status_code=status.HTTP_201_CREATED)
 def record_adjustment(
-    item_id: int, payload: AdjustmentCreate, session: SessionDep
-) -> StockLedgerEntry:
-    entry = stock.record_adjustment(session, item_id, **payload.model_dump())
-    session.commit()
-    return entry
+    item_id: int,
+    payload: AdjustmentCreate,
+    session: SessionDep,
+    idempotency_key: IdempotencyKey = None,
+) -> JSONResponse:
+    return run_idempotent(
+        session,
+        idempotency_key,
+        fingerprint(f"POST /items/{item_id}/adjustments", payload),
+        lambda: stock.record_adjustment(session, item_id, **payload.model_dump()),
+        StockEntryRead.model_validate,
+        status.HTTP_201_CREATED,
+    )
 
 
 @router.get("/stock", response_model=StockRead)

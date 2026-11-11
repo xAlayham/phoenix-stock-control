@@ -2,10 +2,12 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query, Response, status
+from fastapi.responses import JSONResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import SessionDep
+from app.api.idempotency import IdempotencyKey, fingerprint, run_idempotent
 from app.errors import AppError
 from app.models import DeliveryNote, DeliveryNoteStatus
 from app.schemas.delivery_notes import (
@@ -123,17 +125,29 @@ def list_delivery_notes(
 
 
 @router.post("", response_model=DeliveryNoteRead, status_code=status.HTTP_201_CREATED)
-def create_delivery_note(payload: DeliveryNoteCreate, session: SessionDep) -> DeliveryNoteRead:
-    note = service.create_draft(
+def create_delivery_note(
+    payload: DeliveryNoteCreate, session: SessionDep, idempotency_key: IdempotencyKey = None
+) -> JSONResponse:
+    """Create a draft. Send an Idempotency-Key so a double submit makes one draft."""
+
+    def create() -> DeliveryNote:
+        return service.create_draft(
+            session,
+            _customer_ref(payload.customer_id, payload.customer_name),
+            po_number=payload.po_number,
+            lines=_lines(payload.lines),
+            delivery_date=payload.delivery_date,
+            delivery_location=payload.delivery_location,
+        )
+
+    return run_idempotent(
         session,
-        _customer_ref(payload.customer_id, payload.customer_name),
-        po_number=payload.po_number,
-        lines=_lines(payload.lines),
-        delivery_date=payload.delivery_date,
-        delivery_location=payload.delivery_location,
+        idempotency_key,
+        fingerprint("POST /delivery-notes", payload),
+        create,
+        lambda note: _read(session, note),
+        status.HTTP_201_CREATED,
     )
-    session.commit()
-    return _read(session, note)
 
 
 @router.get("/{note_id}", response_model=DeliveryNoteRead)
@@ -165,11 +179,21 @@ def update_delivery_note(
 
 
 @router.post("/{note_id}/confirm", response_model=DeliveryNoteRead)
-def confirm_delivery_note(note_id: int, session: SessionDep) -> DeliveryNoteRead:
-    """Deduct the stock and assign the next number. All or nothing."""
-    note = service.confirm(session, note_id)
-    session.commit()
-    return _read(session, note)
+def confirm_delivery_note(
+    note_id: int, session: SessionDep, idempotency_key: IdempotencyKey = None
+) -> JSONResponse:
+    """Deduct the stock and assign the next number. All or nothing.
+
+    With an Idempotency-Key, a retry gets the original confirmation back
+    instead of a "not a draft" error.
+    """
+    return run_idempotent(
+        session,
+        idempotency_key,
+        fingerprint(f"POST /delivery-notes/{note_id}/confirm"),
+        lambda: service.confirm(session, note_id),
+        lambda note: _read(session, note),
+    )
 
 
 @router.delete("/{note_id}", status_code=status.HTTP_204_NO_CONTENT)
