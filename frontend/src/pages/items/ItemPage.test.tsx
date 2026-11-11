@@ -248,6 +248,53 @@ describe('recording stock', () => {
     expect(quantity).toHaveValue('')
   })
 
+  it('marks a save with an idempotency key, reused when retrying in the same form', async () => {
+    let attempts = 0
+    const { calls } = mockApi({
+      'GET /items/1': [200, BEANS],
+      'GET /items/1/movements': page(),
+      'POST /items/1/receipts': () => {
+        attempts += 1
+        if (attempts === 1) throw new TypeError('Failed to fetch') // the answer got lost
+        return [201, movement()]
+      },
+    })
+    const form = await open('Receive stock')
+    await userEvent.type(form.getByRole('textbox', { name: /Quantity/ }), '100')
+    await userEvent.type(form.getByRole('textbox', { name: /Cost per unit/ }), '5.5')
+
+    await userEvent.click(form.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText("Can't reach the server. Is the backend running?")).toBeInTheDocument()
+    await userEvent.click(form.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(attempts).toBe(2))
+    const keys = calls.filter((call) => call.method === 'POST').map((call) => call.headers['Idempotency-Key'])
+    expect(keys[0]).toMatch(/^[0-9a-f-]{36}$/)
+    expect(keys[1]).toBe(keys[0])
+  })
+
+  it('uses a new key for each new form', async () => {
+    const { calls } = mockApi({
+      'GET /items/1': [200, BEANS],
+      'GET /items/1/movements': page(),
+      'POST /items/1/receipts': [201, movement()],
+    })
+    renderApp('/items/1')
+
+    for (const quantity of ['10', '20']) {
+      await userEvent.click(await screen.findByRole('button', { name: 'Receive stock' }))
+      const form = within(await screen.findByRole('dialog'))
+      await userEvent.type(form.getByRole('textbox', { name: /Quantity/ }), quantity)
+      await userEvent.type(form.getByRole('textbox', { name: /Cost per unit/ }), '5')
+      await userEvent.click(form.getByRole('button', { name: 'Save' }))
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    }
+
+    const keys = calls.filter((call) => call.method === 'POST').map((call) => call.headers['Idempotency-Key'])
+    expect(keys).toHaveLength(2)
+    expect(keys[0]).not.toBe(keys[1])
+  })
+
   it('records opening stock', async () => {
     const { calls } = mockApi({
       'GET /items/1': [200, BEANS],

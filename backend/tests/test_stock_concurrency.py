@@ -5,28 +5,14 @@ happens when several connections move the same item at the same moment. These
 tests use separate sessions in separate threads, with real commits.
 """
 
-import threading
-from collections.abc import Callable, Iterator
-from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
 
 import pytest
-from sqlalchemy import Engine, func, select, text
-from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy import func, select
 
-from app.errors import AppError
 from app.models import Item, ItemBalance, StockLedgerEntry, Unit
 from app.services.stock import record_adjustment, record_opening_stock, record_receipt
-
-
-@pytest.fixture
-def new_session(engine: Engine) -> Iterator[Callable[[], Session]]:
-    """Sessions that really commit. Everything they create is wiped afterwards."""
-    yield sessionmaker(bind=engine)
-    with engine.begin() as connection:
-        connection.execute(
-            text("TRUNCATE stock_ledger_entries, item_balances, items RESTART IDENTITY CASCADE")
-        )
+from tests.concurrency import outcome_of, run_in_parallel
 
 
 @pytest.fixture
@@ -37,19 +23,6 @@ def item_id(new_session) -> int:
         session.add(item)
         session.commit()
         return item.id
-
-
-def run_in_parallel(workers: int, task: Callable[[int], None]) -> None:
-    """Run task(0..workers-1) in threads that all start at the same moment."""
-    start = threading.Barrier(workers)
-
-    def run(worker: int) -> None:
-        start.wait()
-        task(worker)
-
-    with ThreadPoolExecutor(workers) as pool:
-        # list() re-raises any exception from a worker
-        list(pool.map(run, range(workers)))
 
 
 def test_parallel_receipts_lose_no_updates(new_session, item_id):
@@ -93,7 +66,7 @@ def test_parallel_opening_stock_is_recorded_once(new_session, item_id):
                 session.commit()
                 outcomes.append("recorded")
             except Exception as exc:  # noqa: BLE001 - recording which error each worker got
-                outcomes.append(exc.code if isinstance(exc, AppError) else type(exc).__name__)
+                outcomes.append(outcome_of(exc))
 
     run_in_parallel(workers, submit_opening)
 
@@ -117,7 +90,7 @@ def test_parallel_withdrawals_never_oversell(new_session, item_id):
                 session.commit()
                 outcomes.append("taken")
             except Exception as exc:  # noqa: BLE001 - recording which error each worker got
-                outcomes.append(exc.code if isinstance(exc, AppError) else type(exc).__name__)
+                outcomes.append(outcome_of(exc))
 
     run_in_parallel(workers, withdraw)
 

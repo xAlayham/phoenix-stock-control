@@ -8,7 +8,10 @@ Every error response looks like:
 English, for developers reading logs. Validation errors add a `fields` list.
 """
 
+from decimal import Decimal
+
 from fastapi import FastAPI, Request, status
+from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError
@@ -33,7 +36,10 @@ def _error_response(status_code: int, code: str, message: str, **extra: object) 
 
 
 async def _app_error(request: Request, exc: AppError) -> JSONResponse:
-    return _error_response(exc.status_code, exc.code, exc.message)
+    # Decimals as strings, like every other response, so no precision is lost.
+    details = jsonable_encoder(exc.details, custom_encoder={Decimal: str})
+    extra = {} if exc.details is None else {"details": details}
+    return _error_response(exc.status_code, exc.code, exc.message, **extra)
 
 
 async def _validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:

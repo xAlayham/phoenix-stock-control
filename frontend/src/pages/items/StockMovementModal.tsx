@@ -12,6 +12,7 @@ import {
 import { useForm } from '@mantine/form'
 import { notifications } from '@mantine/notifications'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { errorMessage, fieldErrors } from '../../api/errors'
@@ -39,6 +40,10 @@ export function StockMovementModal({ item, kind, onClose }: Props) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const isAdjustment = kind === 'adjustment'
+  // One key for this form, made when it opens and reused by every Save click in
+  // it: if a save reached the server but the answer got lost, saving again
+  // returns that first result instead of recording the stock twice.
+  const [idempotencyKey] = useState(() => crypto.randomUUID())
 
   const form = useForm<Values>({
     initialValues: { direction: 'out', quantity: '', unit_cost: '', occurred_on: businessTodayIso(), note: '' },
@@ -66,10 +71,12 @@ export function StockMovementModal({ item, kind, onClose }: Props) {
           unit_cost: values.direction === 'in' ? unitCost : undefined,
           note: note ?? '',
           occurred_on,
-        })
+        }, idempotencyKey)
       }
       const input = { quantity, unit_cost: unitCost ?? '', occurred_on, note }
-      return kind === 'opening' ? recordOpeningStock(item.id, input) : recordReceipt(item.id, input)
+      return kind === 'opening'
+        ? recordOpeningStock(item.id, input, idempotencyKey)
+        : recordReceipt(item.id, input, idempotencyKey)
     },
     onSuccess: () => {
       // Refreshes this item, its history and every items list.

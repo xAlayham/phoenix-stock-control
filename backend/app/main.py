@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from sqlalchemy import text
 
-from app.api import customers, items, stock, units
+from app.api import customers, delivery_notes, items, stock, units
 from app.api.deps import SessionDep
 from app.api.errors import register_error_handlers
 
@@ -11,6 +11,7 @@ app.include_router(units.router)
 app.include_router(items.router)
 app.include_router(stock.router)
 app.include_router(customers.router)
+app.include_router(delivery_notes.router)
 
 
 @app.get("/health")

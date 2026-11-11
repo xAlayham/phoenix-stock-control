@@ -43,11 +43,14 @@ export const listMovements = (itemId: number, beforeId?: number) =>
     query: { limit: MOVEMENTS_PAGE_SIZE, before_id: beforeId },
   })
 
-export const recordOpeningStock = (itemId: number, input: InboundInput) =>
-  api<Movement>(`/items/${itemId}/opening-stock`, { method: 'POST', body: input })
+// Stock movements take an idempotency key: a double tap or a retry after a lost
+// connection must not record the same delivery of goods twice.
 
-export const recordReceipt = (itemId: number, input: InboundInput) =>
-  api<Movement>(`/items/${itemId}/receipts`, { method: 'POST', body: input })
+export const recordOpeningStock = (itemId: number, input: InboundInput, idempotencyKey: string) =>
+  api<Movement>(`/items/${itemId}/opening-stock`, { method: 'POST', body: input, idempotencyKey })
 
-export const recordAdjustment = (itemId: number, input: AdjustmentInput) =>
-  api<Movement>(`/items/${itemId}/adjustments`, { method: 'POST', body: input })
+export const recordReceipt = (itemId: number, input: InboundInput, idempotencyKey: string) =>
+  api<Movement>(`/items/${itemId}/receipts`, { method: 'POST', body: input, idempotencyKey })
+
+export const recordAdjustment = (itemId: number, input: AdjustmentInput, idempotencyKey: string) =>
+  api<Movement>(`/items/${itemId}/adjustments`, { method: 'POST', body: input, idempotencyKey })

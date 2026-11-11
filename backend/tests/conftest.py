@@ -1,12 +1,12 @@
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
 from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine, create_engine
-from sqlalchemy.orm import Session
+from sqlalchemy import Engine, create_engine, text
+from sqlalchemy.orm import Session, sessionmaker
 
 from app.config import settings
 from app.db import get_session
@@ -56,8 +56,20 @@ def session(engine: Engine) -> Iterator[Session]:
 
 @pytest.fixture
 def client(session: Session) -> Iterator[TestClient]:
-    """HTTP client for the app, using the rolled-back test session."""
-    app.dependency_overrides[get_session] = lambda: session
+    """HTTP client for the app, using the rolled-back test session.
+
+    Like the real get_session, a failed request rolls back its own changes
+    (to the savepoint the session is at), so tests see what production would.
+    """
+
+    def test_session() -> Iterator[Session]:
+        try:
+            yield session
+        except Exception:
+            session.rollback()
+            raise
+
+    app.dependency_overrides[get_session] = test_session
     try:
         with TestClient(app) as client:
             yield client
@@ -87,3 +99,23 @@ def create_item(client, units):
         return response.json()
 
     return create
+
+
+@pytest.fixture
+def new_session(engine: Engine) -> Iterator[Callable[[], Session]]:
+    """Sessions that really commit, for tests of parallel transactions.
+
+    The normal `session` fixture runs everything in one rolled-back
+    transaction, so it can't show what separate connections do at the same
+    moment. Everything these sessions create is wiped afterwards.
+    """
+    yield sessionmaker(bind=engine)
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "TRUNCATE stock_ledger_entries, item_balances, delivery_note_lines,"
+                " delivery_notes, items, customers, idempotency_records RESTART IDENTITY CASCADE"
+            )
+        )
+        connection.execute(text("ALTER SEQUENCE customer_code_seq RESTART"))
+        connection.execute(text("UPDATE document_counters SET next_value = 1"))
