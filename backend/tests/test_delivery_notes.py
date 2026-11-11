@@ -441,13 +441,21 @@ def test_allowed_transitions(current, target, allowed):
 
 
 def insert_note(session, customer_id, status, number):
+    cancelled = status == "cancelled"
     session.execute(
         text(
-            "INSERT INTO delivery_notes"
-            " (customer_id, po_number, delivery_date, status, number, customer_name, confirmed_at)"
-            " VALUES (:customer_id, 'PO', CURRENT_DATE, :status, :number, 'Al Noor', now())"
+            "INSERT INTO delivery_notes (customer_id, po_number, delivery_date, status, number,"
+            " customer_name, confirmed_at, cancelled_at, cancellation_reason)"
+            " VALUES (:customer_id, 'PO', CURRENT_DATE, :status, :number, 'Al Noor', now(),"
+            " :cancelled_at, :reason)"
         ),
-        {"customer_id": customer_id, "status": status, "number": number},
+        {
+            "customer_id": customer_id,
+            "status": status,
+            "number": number,
+            "cancelled_at": "2026-11-11" if cancelled else None,
+            "reason": "test" if cancelled else None,
+        },
     )
 
 

@@ -46,6 +46,12 @@ class DeliveryNote(Base):
             "status = 'draft' OR (customer_name IS NOT NULL AND confirmed_at IS NOT NULL)",
             name="confirmed_has_snapshot",
         ),
+        # Cancelled exactly when it has a cancellation time and reason.
+        CheckConstraint(
+            "(status = 'cancelled')"
+            " = (cancelled_at IS NOT NULL AND cancellation_reason IS NOT NULL)",
+            name="cancelled_has_reason",
+        ),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -59,6 +65,8 @@ class DeliveryNote(Base):
     # matches the paper copy even if the customer is renamed later.
     customer_name: Mapped[str | None] = mapped_column(String(200))
     confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    cancellation_reason: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()

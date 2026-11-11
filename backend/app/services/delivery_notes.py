@@ -1,4 +1,4 @@
-"""Delivery notes: drafts, confirming; cancelling comes in 5d.
+"""Delivery notes: drafts, confirming and cancelling.
 
 The state machine lives here. A note moves only along these transitions:
 
@@ -198,6 +198,48 @@ def confirm(session: Session, note_id: int) -> DeliveryNote:
     note.status = DeliveryNoteStatus.CONFIRMED
     note.customer_name = note.customer.name  # as printed on this note, whatever happens later
     note.confirmed_at = func.now()
+    session.flush()
+    session.refresh(note)
+    return note
+
+
+def cancel(session: Session, note_id: int, reason: str) -> DeliveryNote:
+    """Undo a confirmed note: every line's stock comes back, the number stays used.
+
+    Each delivery entry gets a reversal entry at its original cost and value,
+    dated today (when the stock actually came back). Nothing is deleted: the
+    note, its number and its deliveries stay in the history, next to the
+    entries that undo them. Same lock order as confirming: note, then items.
+    """
+    note = _lock_note(session, note_id)
+    if not can_transition(note.status, DeliveryNoteStatus.CANCELLED):
+        hint = (
+            "delete it instead" if note.status == DeliveryNoteStatus.DRAFT else "already cancelled"
+        )
+        raise AppError(
+            status.HTTP_409_CONFLICT,
+            "delivery_note_not_confirmed",
+            f"Only a confirmed note can be cancelled; this note is {note.status} ({hint})",
+        )
+
+    deliveries = session.scalars(
+        select(StockLedgerEntry)
+        .where(
+            StockLedgerEntry.delivery_note_line_id.in_([line.id for line in note.lines]),
+            StockLedgerEntry.entry_type == EntryType.DELIVERY,
+        )
+        .order_by(StockLedgerEntry.item_id)
+    ).all()
+    stock.lock_balances(session, [entry.item_id for entry in deliveries])
+    today = business_today()
+    for delivery in deliveries:
+        stock.record_delivery_reversal(
+            session, delivery, today, note=f"Delivery note {note.number} cancelled"
+        )
+
+    note.status = DeliveryNoteStatus.CANCELLED
+    note.cancelled_at = func.now()
+    note.cancellation_reason = reason
     session.flush()
     session.refresh(note)
     return note

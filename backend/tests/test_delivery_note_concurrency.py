@@ -147,3 +147,79 @@ def test_numbers_are_unique_when_notes_share_no_items(new_session, setup):
 
     assert outcomes == ["confirmed"] * 20
     assert confirmed_numbers(new_session) == list(range(1, 21))
+
+
+def run_all(new_session, actions: list) -> list[str]:
+    """Run each (callable taking a session) in its own thread and transaction, at once."""
+    outcomes: list[str] = []
+
+    def run(worker: int) -> None:
+        with new_session() as session:
+            try:
+                actions[worker](session)
+                session.commit()
+                outcomes.append("ok")
+            except Exception as exc:  # noqa: BLE001 - recording which error each worker got
+                session.rollback()
+                outcomes.append(outcome_of(exc))
+
+    run_in_parallel(len(actions), run)
+    return outcomes
+
+
+def confirm_now(new_session, note_id: int) -> None:
+    with new_session() as session:
+        delivery_notes.confirm(session, note_id)
+        session.commit()
+
+
+def test_the_same_note_cancelled_by_several_people_at_once(new_session, setup):
+    make_items, make_draft = setup
+    [item] = make_items("100")
+    note = make_draft((item, "30"))
+    confirm_now(new_session, note)
+
+    outcomes = run_all(new_session, [lambda s: delivery_notes.cancel(s, note, "refused")] * 8)
+
+    assert sorted(outcomes) == ["delivery_note_not_confirmed"] * 7 + ["ok"]
+    with new_session() as session:
+        assert session.get(ItemBalance, item).quantity == 100
+        reversals = select(func.count()).where(StockLedgerEntry.entry_type == "delivery_reversal")
+        assert session.scalar(reversals) == 1
+
+
+def test_cancels_and_confirms_together_never_deadlock(new_session, setup):
+    """10 cancellations and 10 confirmations at once, all touching items A and B
+    in both orders. Cancelling locks in the same order as confirming, so they
+    queue instead of deadlocking, and the books still balance afterwards."""
+    make_items, make_draft = setup
+    a, b = make_items("1000", "1000")
+
+    def mixed(i: int) -> int:
+        return make_draft((a, "1"), (b, "2")) if i % 2 == 0 else make_draft((b, "2"), (a, "1"))
+
+    to_cancel = [mixed(i) for i in range(10)]
+    for note in to_cancel:
+        confirm_now(new_session, note)
+    to_confirm = [mixed(i) for i in range(10)]
+
+    outcomes = run_all(
+        new_session,
+        [lambda s, n=n: delivery_notes.cancel(s, n, "refused") for n in to_cancel]
+        + [lambda s, n=n: delivery_notes.confirm(s, n) for n in to_confirm],
+    )
+
+    assert outcomes == ["ok"] * 20
+    with new_session() as session:
+        # 10 confirmed, 10 cancelled: net 10 deliveries of 1 x A and 2 x B
+        assert session.get(ItemBalance, a).quantity == 990
+        assert session.get(ItemBalance, b).quantity == 980
+        for item in (a, b):
+            balance = session.get(ItemBalance, item)
+            quantity, value = session.execute(
+                select(func.sum(StockLedgerEntry.quantity), func.sum(StockLedgerEntry.value)).where(
+                    StockLedgerEntry.item_id == item
+                )
+            ).one()
+            assert (balance.quantity, balance.total_value) == (quantity, value)
+    assert confirmed_numbers(new_session) == list(range(1, 21))  # cancelled keep their numbers

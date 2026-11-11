@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_vali
 
 from app.models import MAX_LINES
 from app.schemas.customers import Address, CustomerName
-from app.schemas.stock import Quantity
+from app.schemas.stock import Quantity, Reason
 from app.schemas.units import UnitRead
 
 PoNumber = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64)]
@@ -66,6 +66,12 @@ class DeliveryNoteUpdate(BaseModel):
     _check_lines = field_validator("lines")(_no_repeated_items)
 
 
+class CancelRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    reason: Reason  # why it was cancelled, e.g. "customer refused the goods"
+
+
 class ItemSummary(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -104,6 +110,8 @@ class DeliveryNoteRead(BaseModel):
     # The name to print: as it was when confirmed, or the current name for a draft.
     customer_name: str
     confirmed_at: datetime | None
+    cancelled_at: datetime | None
+    cancellation_reason: str | None
     po_number: str
     delivery_date: date
     delivery_location: str | None

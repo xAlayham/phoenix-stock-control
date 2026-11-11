@@ -11,6 +11,7 @@ from app.api.idempotency import IdempotencyKey, fingerprint, run_idempotent
 from app.errors import AppError
 from app.models import DeliveryNote, DeliveryNoteStatus
 from app.schemas.delivery_notes import (
+    CancelRequest,
     CustomerSummary,
     DeliveryNoteCreate,
     DeliveryNoteLineRead,
@@ -61,6 +62,8 @@ def _read(session: Session, note: DeliveryNote) -> DeliveryNoteRead:
         customer=CustomerSummary.model_validate(note.customer),
         customer_name=_display_name(note),
         confirmed_at=note.confirmed_at,
+        cancelled_at=note.cancelled_at,
+        cancellation_reason=note.cancellation_reason,
         po_number=note.po_number,
         delivery_date=note.delivery_date,
         delivery_location=note.delivery_location,
@@ -192,6 +195,24 @@ def confirm_delivery_note(
         idempotency_key,
         fingerprint(f"POST /delivery-notes/{note_id}/confirm"),
         lambda: service.confirm(session, note_id),
+        lambda note: _read(session, note),
+    )
+
+
+@router.post("/{note_id}/cancel", response_model=DeliveryNoteRead)
+def cancel_delivery_note(
+    note_id: int,
+    payload: CancelRequest,
+    session: SessionDep,
+    idempotency_key: IdempotencyKey = None,
+) -> JSONResponse:
+    """Cancel a confirmed note: its stock comes back at the original cost, and
+    its number stays used. Drafts are deleted instead."""
+    return run_idempotent(
+        session,
+        idempotency_key,
+        fingerprint(f"POST /delivery-notes/{note_id}/cancel", payload),
+        lambda: service.cancel(session, note_id, payload.reason),
         lambda note: _read(session, note),
     )
 

@@ -68,6 +68,11 @@ class StockLedgerEntry(Base):
             name="value_sign_matches_quantity",
         ),
         Index("ix_stock_ledger_entries_item_id_id", "item_id", "id"),
+        # A reversal undoes exactly one entry, and each entry can be undone only once.
+        CheckConstraint(
+            "(entry_type = 'delivery_reversal') = (reverses_entry_id IS NOT NULL)",
+            name="reversal_points_at_entry",
+        ),
         # A note line is delivered at most once: a second confirmation can never
         # deduct the same line again, whatever the application does.
         Index(
@@ -97,6 +102,9 @@ class StockLedgerEntry(Base):
     )
     note: Mapped[str | None] = mapped_column(Text)
     delivery_note_line_id: Mapped[int | None] = mapped_column(ForeignKey("delivery_note_lines.id"))
+    reverses_entry_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("stock_ledger_entries.id"), unique=True
+    )
 
 
 class ItemBalance(Base):

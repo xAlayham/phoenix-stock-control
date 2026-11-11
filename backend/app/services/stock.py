@@ -123,6 +123,31 @@ def record_delivery(
     )
 
 
+def record_delivery_reversal(
+    session: Session, delivery: StockLedgerEntry, occurred_on: date, note: str | None = None
+) -> StockLedgerEntry:
+    """Bring a delivered quantity back, at exactly the cost it left at.
+
+    The stock returns at the delivery's own unit cost and value, not today's
+    average: returning it at today's average would invent or lose stock value
+    (docs/design/ledger.md, step 5). Allowed for an inactive item too, since
+    undoing a delivery is a correction, not new trading.
+    """
+    return _post(
+        session,
+        delivery.item_id,
+        EntryType.DELIVERY_REVERSAL,
+        -delivery.quantity,
+        delivery.unit_cost,
+        occurred_on,
+        note,
+        delivery_note_line_id=delivery.delivery_note_line_id,
+        reverses_entry_id=delivery.id,
+        exact_value=-delivery.value,
+        allow_inactive=True,
+    )
+
+
 def lock_balances(session: Session, item_ids: list[int]) -> dict[int, ItemBalance]:
     """Lock several items' balance rows, always in ascending item id order.
 
@@ -143,9 +168,12 @@ def _post(
     note: str | None,
     *,
     delivery_note_line_id: int | None = None,
+    reverses_entry_id: int | None = None,
+    exact_value: Decimal | None = None,
+    allow_inactive: bool = False,
 ) -> StockLedgerEntry:
     item = get_item_or_404(session, item_id)
-    if not item.is_active:
+    if not item.is_active and not allow_inactive:
         raise AppError(
             status.HTTP_409_CONFLICT, "item_inactive", "Stock can't move for an inactive item"
         )
@@ -160,7 +188,10 @@ def _post(
             "Opening stock can only be an item's first movement",
         )
 
-    if quantity > 0:
+    if exact_value is not None:
+        # A reversal carries the exact value of what it undoes.
+        value = exact_value
+    elif quantity > 0:
         unit_cost, value = _incoming(balance, quantity, unit_cost)
     else:
         unit_cost, value = _outgoing(balance, quantity)
@@ -174,6 +205,7 @@ def _post(
         occurred_on=occurred_on,
         note=note,
         delivery_note_line_id=delivery_note_line_id,
+        reverses_entry_id=reverses_entry_id,
     )
     session.add(entry)
     balance.quantity += quantity
