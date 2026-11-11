@@ -18,13 +18,22 @@ export class ApiError extends Error {
   readonly status: number
   readonly code: string
   readonly fields: FieldError[]
+  /** Extra data about the error, e.g. which lines are short of stock. */
+  readonly details: unknown
 
-  constructor(status: number, code: string, message: string, fields: FieldError[] = []) {
+  constructor(
+    status: number,
+    code: string,
+    message: string,
+    fields: FieldError[] = [],
+    details: unknown = undefined,
+  ) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.code = code
     this.fields = fields
+    this.details = details
   }
 }
 
@@ -63,7 +72,13 @@ async function toApiError(response: Response): Promise<ApiError> {
     const body = await response.json()
     const error = body?.error
     if (error && typeof error.code === 'string') {
-      return new ApiError(response.status, error.code, error.message ?? '', error.fields ?? [])
+      return new ApiError(
+        response.status,
+        error.code,
+        error.message ?? '',
+        error.fields ?? [],
+        error.details,
+      )
     }
   } catch {
     // Not our JSON error format, e.g. a proxy's HTML error page.

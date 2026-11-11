@@ -110,3 +110,23 @@ export const deleteDeliveryNote = (id: number) =>
 
 export const getLastPrice = (customerId: number, itemId: number) =>
   api<LastPrice>(`/customers/${customerId}/last-price`, { query: { item_id: itemId } })
+
+/** Deduct the stock and assign the next number. Reuse the key for retries. */
+export const confirmDeliveryNote = (id: number, idempotencyKey: string) =>
+  api<DeliveryNote>(`/delivery-notes/${id}/confirm`, { method: 'POST', idempotencyKey })
+
+/** Return the stock at its original cost; the number stays used. */
+export const cancelDeliveryNote = (id: number, reason: string, idempotencyKey: string) =>
+  api<DeliveryNote>(`/delivery-notes/${id}/cancel`, {
+    method: 'POST',
+    body: { reason },
+    idempotencyKey,
+  })
+
+/** One short line, from an insufficient_stock error's details. */
+export interface Shortage {
+  item_id: number
+  item_code: number
+  requested: string
+  available: string
+}

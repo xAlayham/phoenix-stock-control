@@ -1,6 +1,7 @@
 import {
   ActionIcon,
   Alert,
+  Anchor,
   Button,
   Group,
   Loader,
@@ -129,11 +130,14 @@ function NotesTable({ notes }: { notes: DeliveryNoteSummary[] }) {
             {notes.map((note) => (
               <Table.Tr key={note.id} c={note.status === 'cancelled' ? 'dimmed' : undefined}>
                 <Table.Td fw={500}>
-                  {note.number ?? (
-                    <Text span size="sm" c="dimmed">
-                      {t('deliveryNotes.draft')}
-                    </Text>
-                  )}
+                  <Anchor
+                    component={Link}
+                    to={`/delivery-notes/${note.id}`}
+                    size="sm"
+                    c={note.number === null ? 'dimmed' : undefined}
+                  >
+                    {note.number ?? t('deliveryNotes.draft')}
+                  </Anchor>
                 </Table.Td>
                 <Table.Td style={{ whiteSpace: 'nowrap' }}>
                   {formatDate(note.delivery_date, i18n.language)}

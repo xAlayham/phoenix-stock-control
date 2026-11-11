@@ -7,6 +7,8 @@ interface Props {
   message: string
   confirmLabel: string
   loading?: boolean
+  /** Red by default: most confirmations are for something destructive. */
+  color?: string
   onConfirm: () => void
   onCancel: () => void
 }
@@ -18,6 +20,7 @@ export function ConfirmModal({
   message,
   confirmLabel,
   loading,
+  color = 'red',
   onConfirm,
   onCancel,
 }: Props) {
@@ -30,7 +33,7 @@ export function ConfirmModal({
           <Button variant="default" onClick={onCancel}>
             {t('common.cancel')}
           </Button>
-          <Button color="red" loading={loading} onClick={onConfirm}>
+          <Button color={color} loading={loading} onClick={onConfirm}>
             {confirmLabel}
           </Button>
         </Group>

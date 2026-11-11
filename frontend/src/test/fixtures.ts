@@ -1,5 +1,5 @@
 import type { Customer } from '../api/customers'
-import type { DeliveryNoteSummary } from '../api/deliveryNotes'
+import type { DeliveryNote, DeliveryNoteLine, DeliveryNoteSummary } from '../api/deliveryNotes'
 import type { ItemWithStock, Unit } from '../api/items'
 import type { Movement } from '../api/stock'
 
@@ -71,6 +71,43 @@ export function noteSummary(overrides: Partial<DeliveryNoteSummary> = {}): Deliv
     delivery_date: '2026-11-07',
     line_count: 2,
     total: '1365.00',
+    ...overrides,
+  }
+}
+
+export function noteLine(overrides: Partial<DeliveryNoteLine> = {}): DeliveryNoteLine {
+  return {
+    line_no: 1,
+    item: { id: 1, code: 1, name_ar: 'فول', name_en: 'Fava beans', unit: KG },
+    quantity: '150.000',
+    unit_price: '7.0000',
+    line_total: '1050.00',
+    cost: null,
+    profit: null,
+    ...overrides,
+  }
+}
+
+/** A full delivery note; a draft unless overridden. */
+export function deliveryNote(overrides: Partial<DeliveryNote> = {}): DeliveryNote {
+  return {
+    id: 7,
+    number: null,
+    status: 'draft',
+    customer: { id: 1, code: 1, name: 'Al Noor Trading' },
+    customer_name: 'Al Noor Trading',
+    confirmed_at: null,
+    cancelled_at: null,
+    cancellation_reason: null,
+    po_number: 'PO-77',
+    delivery_date: '2026-11-08',
+    delivery_location: 'Warehouse 4, Dammam',
+    lines: [noteLine()],
+    total: '1050.00',
+    total_cost: null,
+    profit: null,
+    created_at: '2026-11-08T10:00:00Z',
+    updated_at: '2026-11-08T10:00:00Z',
     ...overrides,
   }
 }

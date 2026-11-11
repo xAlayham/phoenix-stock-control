@@ -83,7 +83,9 @@
       "customer_ambiguous": "Several customers have this name: pick one from the list",
       "customer_inactive": "This customer is inactive",
       "delivery_note_not_draft": "Only a draft can be changed",
-      "delivery_note_not_found": "This delivery note doesn't exist"
+      "delivery_note_not_found": "This delivery note doesn't exist",
+      "delivery_note_empty": "Add at least one item before confirming",
+      "delivery_note_not_confirmed": "Only a confirmed note can be cancelled"
     },
     "fields": {
       "invalid": "Not a valid value",
@@ -237,6 +239,53 @@
     "inStock": "In stock: {{quantity}} {{unit}}",
     "overStock": "Only {{quantity}} {{unit}} in stock: confirming will fail unless more arrives.",
     "lastPrice": "Last price for this customer: {{price}} (note {{number}}, {{date}})",
-    "draftHint": "Saving keeps this as a draft: no stock moves and no number is assigned until it's confirmed."
+    "draftHint": "Saving keeps this as a draft: no stock moves and no number is assigned until it's confirmed.",
+    "page": {
+      "title": "Delivery note {{number}}",
+      "draftTitle": "Draft delivery note",
+      "notFound": "This delivery note doesn't exist.",
+      "details": {
+        "customer": "Customer",
+        "po": "PO number",
+        "date": "Delivery date",
+        "location": "Delivery location",
+        "confirmedAt": "Confirmed",
+        "cancelledAt": "Cancelled",
+        "reason": "Reason"
+      },
+      "lineColumns": {
+        "srNo": "Sr. No",
+        "item": "Item",
+        "quantity": "Qty",
+        "unitPrice": "Unit price",
+        "lineTotal": "Total",
+        "cost": "Cost",
+        "profit": "Profit"
+      },
+      "totals": {
+        "total": "Total",
+        "cost": "Cost",
+        "profit": "Profit"
+      },
+      "actions": {
+        "confirm": "Confirm delivery",
+        "cancel": "Cancel delivery note"
+      },
+      "confirmDialog": {
+        "title": "Confirm this delivery note?",
+        "body": "The stock for every line is deducted now, and the note gets the next number. To undo it later, the note must be cancelled."
+      },
+      "cancelDialog": {
+        "title": "Cancel delivery note {{number}}?",
+        "body": "Every line's stock comes back at the cost it left at. The note keeps its number and stays in the history.",
+        "keep": "Keep it"
+      },
+      "confirmed": "Delivery note {{number}} confirmed",
+      "cancelled": "Delivery note {{number}} cancelled",
+      "shortTitle": "Not enough stock to confirm",
+      "shortLine": "Short: {{requested}} needed, {{available}} in stock",
+      "inactiveItems": "These items are inactive: {{codes}}. Activate them or remove them from the note.",
+      "cancelledNote": "Cancelled on {{date}}: {{reason}}"
+    }
   }
 }

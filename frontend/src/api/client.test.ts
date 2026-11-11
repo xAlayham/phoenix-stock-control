@@ -81,6 +81,18 @@ describe('api client', () => {
     expect(error).toMatchObject({ code: 'validation_error', fields })
   })
 
+  it("keeps an error's details", async () => {
+    const details = [{ item_id: 1, item_code: 1, requested: '500.000', available: '400.000' }]
+    vi.stubGlobal(
+      'fetch',
+      respond(409, { error: { code: 'insufficient_stock', message: '...', details } }),
+    )
+
+    const error = await api('/delivery-notes/1/confirm', { method: 'POST' }).catch((e: unknown) => e)
+
+    expect(error).toMatchObject({ code: 'insufficient_stock', details })
+  })
+
   it('handles an error that is not in the backend format', async () => {
     vi.stubGlobal('fetch', respond(502, '<html>Bad gateway</html>'))
 

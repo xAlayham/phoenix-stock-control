@@ -39,8 +39,9 @@ function backend(overrides = {}) {
 }
 
 async function openNewForm() {
-  renderApp('/delivery-notes/new')
+  const { router } = renderApp('/delivery-notes/new')
   await screen.findByRole('heading', { name: 'New delivery note' })
+  return router
 }
 
 async function pickCustomer(query = 'noor', option = 'Al Noor Trading') {
@@ -62,8 +63,8 @@ const posts = (calls: ApiCall[]) => calls.filter((call) => call.method === 'POST
 
 describe('creating a delivery note', () => {
   it('picks a customer, pre-fills the last price, and saves a draft', async () => {
-    const { calls } = backend()
-    await openNewForm()
+    const { calls } = backend({ 'GET /delivery-notes/:id': [200, { ...DRAFT, id: 5 }] })
+    const router = await openNewForm()
 
     await pickCustomer()
     await userEvent.type(screen.getByRole('textbox', { name: /PO number/ }), 'PO-1001')
@@ -84,7 +85,9 @@ describe('creating a delivery note', () => {
       lines: [{ item_id: 1, quantity: '10', unit_price: '7.5' }],
     })
     expect(posts(calls)[0].headers['Idempotency-Key']).toMatch(/^[0-9a-f-]{36}$/)
-    expect(await screen.findByRole('heading', { name: 'Delivery notes' })).toBeInTheDocument()
+    // Saving opens the new note, where it can be confirmed
+    expect(await screen.findByRole('heading', { name: 'Draft delivery note' })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/delivery-notes/5')
     expect(screen.getByText('Draft saved')).toBeInTheDocument()
   })
 

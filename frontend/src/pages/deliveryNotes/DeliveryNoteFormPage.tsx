@@ -193,11 +193,11 @@ function DeliveryNoteForm({ note }: { note: DeliveryNote | null }) {
       }
       return isNew ? createDeliveryNote(input, idempotencyKey) : updateDeliveryNote(note.id, input)
     },
-    onSuccess: () => {
+    onSuccess: (saved) => {
       void queryClient.invalidateQueries({ queryKey: ['delivery-notes'] })
       void queryClient.invalidateQueries({ queryKey: ['customers'] }) // a typed name may be new
       notifications.show({ color: 'green', message: t('deliveryNotes.saved') })
-      void navigate('/delivery-notes')
+      void navigate(`/delivery-notes/${saved.id}`) // the note page, where it can be confirmed
     },
     onError: (error) => {
       const errors = fieldErrors(t, error)
