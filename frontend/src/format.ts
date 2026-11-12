@@ -80,3 +80,24 @@ export function businessTodayIso(now: Date = new Date()): string {
   )
   return `${parts.year}-${parts.month}-${parts.day}`
 }
+
+const dateTimeFormatters = new Map<string, Intl.DateTimeFormat>()
+
+/** A moment ("2026-11-09T21:30:00Z") as Riyadh date and time: "10 Nov 2026, 00:30". */
+export function formatDateTime(value: string, language: string): string {
+  const locale = language === 'ar' ? 'ar-SA-u-nu-latn-ca-gregory' : 'en-GB'
+  let formatter = dateTimeFormatters.get(locale)
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(locale, {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+      timeZone: BUSINESS_TIMEZONE,
+    })
+    dateTimeFormatters.set(locale, formatter)
+  }
+  return formatter.format(new Date(value))
+}

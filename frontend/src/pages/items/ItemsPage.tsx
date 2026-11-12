@@ -23,6 +23,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 
 import { errorMessage } from '../../api/errors'
+import { useCan } from '../../auth/useMe'
 import { ConfirmModal } from '../../components/ConfirmModal'
 import { type Item, type ItemWithStock, listItems, setItemActive } from '../../api/items'
 import { formatCost, formatQuantity } from '../../format'
@@ -30,6 +31,7 @@ import { ItemFormModal } from './ItemFormModal'
 
 export function ItemsPage() {
   const { t } = useTranslation()
+  const can = useCan()
   const [search, setSearch] = useState('')
   const [debouncedSearch] = useDebouncedValue(search.trim(), 300)
   const [showInactive, setShowInactive] = useState(false)
@@ -45,9 +47,11 @@ export function ItemsPage() {
     <Stack>
       <Group justify="space-between">
         <Title order={2}>{t('nav.items')}</Title>
-        <Button leftSection={<IconPlus size={16} />} onClick={() => setEditing(null)}>
-          {t('items.new')}
-        </Button>
+        {can('items.manage') && (
+          <Button leftSection={<IconPlus size={16} />} onClick={() => setEditing(null)}>
+            {t('items.new')}
+          </Button>
+        )}
       </Group>
 
       <Group>
@@ -101,6 +105,7 @@ function ItemsTable({
   onEdit: (item: Item) => void
 }) {
   const { t, i18n } = useTranslation()
+  const can = useCan()
   const queryClient = useQueryClient()
   const arabic = i18n.language === 'ar'
 
@@ -170,27 +175,29 @@ function ItemsTable({
                   </Group>
                 </Table.Td>
                 <Table.Td>
-                  <Menu position="bottom-end">
-                    <Menu.Target>
-                      <ActionIcon
-                        variant="subtle"
-                        color="gray"
-                        aria-label={`${t('common.actions')} ${item.code}`}
-                      >
-                        <IconDots size={16} />
-                      </ActionIcon>
-                    </Menu.Target>
-                    <Menu.Dropdown>
-                      <Menu.Item onClick={() => onEdit(item)}>{t('common.edit')}</Menu.Item>
-                      <Menu.Item
-                        onClick={() =>
-                          item.is_active ? setConfirming(item) : toggleActive.mutate(item)
-                        }
-                      >
-                        {item.is_active ? t('common.deactivate') : t('common.activate')}
-                      </Menu.Item>
-                    </Menu.Dropdown>
-                  </Menu>
+                  {can('items.manage') && (
+                    <Menu position="bottom-end">
+                      <Menu.Target>
+                        <ActionIcon
+                          variant="subtle"
+                          color="gray"
+                          aria-label={`${t('common.actions')} ${item.code}`}
+                        >
+                          <IconDots size={16} />
+                        </ActionIcon>
+                      </Menu.Target>
+                      <Menu.Dropdown>
+                        <Menu.Item onClick={() => onEdit(item)}>{t('common.edit')}</Menu.Item>
+                        <Menu.Item
+                          onClick={() =>
+                            item.is_active ? setConfirming(item) : toggleActive.mutate(item)
+                          }
+                        >
+                          {item.is_active ? t('common.deactivate') : t('common.activate')}
+                        </Menu.Item>
+                      </Menu.Dropdown>
+                    </Menu>
+                  )}
                 </Table.Td>
               </Table.Tr>
             ))}

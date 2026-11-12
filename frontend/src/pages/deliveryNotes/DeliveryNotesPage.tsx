@@ -26,6 +26,7 @@ import {
   listDeliveryNotes,
 } from '../../api/deliveryNotes'
 import { errorMessage } from '../../api/errors'
+import { useCan } from '../../auth/useMe'
 import { ConfirmModal } from '../../components/ConfirmModal'
 import { formatDate, formatMoney } from '../../format'
 import { StatusBadge } from './StatusBadge'
@@ -34,6 +35,7 @@ type Filter = DeliveryNoteStatus | 'all'
 
 export function DeliveryNotesPage() {
   const { t } = useTranslation()
+  const can = useCan()
   const [filter, setFilter] = useState<Filter>('all')
   const status = filter === 'all' ? undefined : filter
 
@@ -49,9 +51,11 @@ export function DeliveryNotesPage() {
     <Stack>
       <Group justify="space-between">
         <Title order={2}>{t('nav.deliveryNotes')}</Title>
-        <Button component={Link} to="/delivery-notes/new" leftSection={<IconPlus size={16} />}>
-          {t('deliveryNotes.new')}
-        </Button>
+        {can('delivery_notes.edit') && (
+          <Button component={Link} to="/delivery-notes/new" leftSection={<IconPlus size={16} />}>
+            {t('deliveryNotes.new')}
+          </Button>
+        )}
       </Group>
 
       <SegmentedControl
@@ -97,6 +101,7 @@ export function DeliveryNotesPage() {
 
 function NotesTable({ notes }: { notes: DeliveryNoteSummary[] }) {
   const { t, i18n } = useTranslation()
+  const can = useCan()
   const queryClient = useQueryClient()
   const [deleting, setDeleting] = useState<DeliveryNoteSummary | null>(null)
 
@@ -150,7 +155,7 @@ function NotesTable({ notes }: { notes: DeliveryNoteSummary[] }) {
                   <StatusBadge status={note.status} />
                 </Table.Td>
                 <Table.Td>
-                  {note.status === 'draft' && (
+                  {note.status === 'draft' && can('delivery_notes.edit') && (
                     <Menu position="bottom-end">
                       <Menu.Target>
                         <ActionIcon

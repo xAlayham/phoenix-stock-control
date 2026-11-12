@@ -20,7 +20,7 @@ describe('app shell', () => {
   it('navigates with the side menu', async () => {
     const { router } = renderApp('/items')
 
-    await userEvent.click(screen.getByRole('link', { name: 'Customers' }))
+    await userEvent.click(await screen.findByRole('link', { name: 'Customers' }))
 
     expect(await screen.findByRole('heading', { name: 'Customers' })).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/customers')
@@ -35,7 +35,7 @@ describe('app shell', () => {
   it('switches to Arabic and flips the page right-to-left', async () => {
     renderApp('/items')
 
-    await userEvent.click(screen.getByText('العربية'))
+    await userEvent.click(await screen.findByText('العربية'))
 
     expect(await screen.findByRole('link', { name: 'الأصناف' })).toBeInTheDocument()
     expect(document.documentElement.dir).toBe('rtl')
@@ -45,14 +45,14 @@ describe('app shell', () => {
   it('remembers the language for the next visit', async () => {
     renderApp('/items')
 
-    await userEvent.click(screen.getByText('العربية'))
+    await userEvent.click(await screen.findByText('العربية'))
 
     expect(localStorage.getItem('language')).toBe('ar')
   })
 
   it('switches back to English left-to-right', async () => {
     renderApp('/items')
-    await userEvent.click(screen.getByText('العربية'))
+    await userEvent.click(await screen.findByText('العربية'))
 
     await userEvent.click(screen.getByText('English'))
 

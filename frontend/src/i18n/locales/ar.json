@@ -6,7 +6,8 @@
   "nav": {
     "items": "الأصناف",
     "customers": "العملاء",
-    "deliveryNotes": "سندات التسليم"
+    "deliveryNotes": "سندات التسليم",
+    "activity": "سجل النشاط"
   },
   "pages": {
     "notFound": "الصفحة غير موجودة.",
@@ -85,7 +86,13 @@
       "delivery_note_not_draft": "يمكن تعديل المسودة فقط",
       "delivery_note_not_found": "سند التسليم هذا غير موجود",
       "delivery_note_empty": "أضف صنفًا واحدًا على الأقل قبل التأكيد",
-      "delivery_note_not_confirmed": "يمكن إلغاء السند المؤكد فقط"
+      "delivery_note_not_confirmed": "يمكن إلغاء السند المؤكد فقط",
+      "invalid_credentials": "اسم المستخدم أو كلمة المرور غير صحيحة",
+      "not_authenticated": "يرجى تسجيل الدخول",
+      "permission_denied": "ليست لديك صلاحية للقيام بذلك",
+      "too_many_attempts": "محاولات خاطئة كثيرة. حاول لاحقًا.",
+      "wrong_password": "كلمة المرور الحالية غير صحيحة",
+      "password_too_short": "كلمة المرور الجديدة قصيرة جدًا"
     },
     "fields": {
       "invalid": "قيمة غير صحيحة",
@@ -286,6 +293,72 @@
       "shortLine": "نقص: المطلوب {{requested}}، المتوفر {{available}}",
       "inactiveItems": "هذه الأصناف موقوفة: {{codes}}. فعّلها أو احذفها من السند.",
       "cancelledNote": "أُلغي بتاريخ {{date}}: {{reason}}"
+    }
+  },
+  "login": {
+    "title": "تسجيل الدخول",
+    "username": "اسم المستخدم",
+    "password": "كلمة المرور",
+    "submit": "دخول",
+    "logOut": "تسجيل الخروج",
+    "tooManyAttempts": "محاولات خاطئة كثيرة. حاول مرة أخرى بعد {{count}} دقيقة."
+  },
+  "password": {
+    "title": "تغيير كلمة المرور",
+    "body": "ستبقى مسجلًا هنا، وسيتم تسجيل خروجك من أجهزتك الأخرى.",
+    "current": "كلمة المرور الحالية",
+    "new": "كلمة المرور الجديدة",
+    "repeat": "أعد كتابة كلمة المرور الجديدة",
+    "tooShort": "{{count}} أحرف على الأقل",
+    "noMatch": "كلمتا المرور غير متطابقتين",
+    "wrong": "هذه ليست كلمة المرور الحالية",
+    "changed": "تم تغيير كلمة المرور"
+  },
+  "activity": {
+    "filter": "عرض",
+    "everything": "الكل",
+    "empty": "لا يوجد نشاط مسجل بعد.",
+    "system": "النظام (سطر الأوامر)",
+    "columns": {
+      "when": "الوقت",
+      "who": "المستخدم",
+      "what": "العملية",
+      "record": "السجل",
+      "details": "التفاصيل"
+    },
+    "types": {
+      "item": "صنف",
+      "stock_ledger_entry": "حركة مخزون",
+      "customer": "عميل",
+      "delivery_note": "سند تسليم",
+      "user": "مستخدم",
+      "unit": "وحدة"
+    },
+    "actions": {
+      "item_created": "أضاف صنفًا",
+      "item_updated": "عدّل صنفًا",
+      "item_activated": "فعّل صنفًا",
+      "item_deactivated": "أوقف صنفًا",
+      "unit_created": "أضاف وحدة",
+      "customer_created": "أضاف عميلًا",
+      "customer_updated": "عدّل عميلًا",
+      "customer_activated": "فعّل عميلًا",
+      "customer_deactivated": "أوقف عميلًا",
+      "stock_opening_recorded": "سجّل رصيدًا افتتاحيًا",
+      "stock_received": "استلم مخزونًا",
+      "stock_adjusted": "عدّل المخزون",
+      "delivery_note_created": "أنشأ سند تسليم",
+      "delivery_note_updated": "عدّل سند تسليم",
+      "delivery_note_deleted": "حذف مسودة",
+      "delivery_note_confirmed": "أكّد سند تسليم",
+      "delivery_note_cancelled": "ألغى سند تسليم",
+      "auth_logged_in": "سجّل الدخول",
+      "auth_logged_out": "سجّل الخروج",
+      "auth_login_failed": "محاولة دخول فاشلة",
+      "user_created": "إنشاء مستخدم",
+      "user_password_changed": "تغيير كلمة المرور",
+      "user_activated": "تفعيل مستخدم",
+      "user_deactivated": "إيقاف مستخدم"
     }
   }
 }

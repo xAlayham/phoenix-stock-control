@@ -1,6 +1,7 @@
-import { QueryClient } from '@tanstack/react-query'
+import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query'
 
 import { ApiError } from './api/client'
+import { ME_KEY } from './auth/useMe'
 
 /**
  * Retry once, but only failures that might go away: network errors and server
@@ -12,9 +13,19 @@ function shouldRetry(failureCount: number, error: unknown): boolean {
 }
 
 export function createQueryClient() {
-  return new QueryClient({
+  // Any request answered "not logged in" (the session expired, or the user was
+  // deactivated) marks the user as logged out, which shows the login page.
+  const onError = (error: unknown) => {
+    if (error instanceof ApiError && error.status === 401) {
+      client.setQueryData(ME_KEY, null)
+    }
+  }
+  const client: QueryClient = new QueryClient({
+    queryCache: new QueryCache({ onError }),
+    mutationCache: new MutationCache({ onError }),
     defaultOptions: {
       queries: { retry: shouldRetry, refetchOnWindowFocus: false },
     },
   })
+  return client
 }

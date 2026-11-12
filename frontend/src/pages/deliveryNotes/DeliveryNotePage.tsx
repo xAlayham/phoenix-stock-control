@@ -28,6 +28,7 @@ import {
   getDeliveryNote,
 } from '../../api/deliveryNotes'
 import { errorMessage } from '../../api/errors'
+import { useCan } from '../../auth/useMe'
 import { ConfirmModal } from '../../components/ConfirmModal'
 import { businessTodayIso, formatCost, formatDate, formatMoney, formatQuantity } from '../../format'
 import { CancelNoteModal } from './CancelNoteModal'
@@ -77,6 +78,7 @@ function NoteView({ note }: { note: DeliveryNote }) {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const can = useCan()
   const [dialog, setDialog] = useState<Dialog>(null)
   // Shortages from the last failed confirmation, by item id, shown on each line.
   const [shortages, setShortages] = useState<Map<number, Shortage>>(new Map())
@@ -158,7 +160,7 @@ function NoteView({ note }: { note: DeliveryNote }) {
           <StatusBadge status={note.status} />
         </Group>
         <Group>
-          {isDraft && (
+          {isDraft && can('delivery_notes.edit') && (
             <>
               <Button variant="default" component={Link} to={`/delivery-notes/${note.id}/edit`}>
                 {t('common.edit')}
@@ -166,12 +168,14 @@ function NoteView({ note }: { note: DeliveryNote }) {
               <Button variant="subtle" color="red" onClick={() => setDialog('delete')}>
                 {t('common.delete')}
               </Button>
-              <Button onClick={() => setDialog('confirm')} loading={confirm.isPending}>
-                {t('deliveryNotes.page.actions.confirm')}
-              </Button>
             </>
           )}
-          {isConfirmed && (
+          {isDraft && can('delivery_notes.confirm') && (
+            <Button onClick={() => setDialog('confirm')} loading={confirm.isPending}>
+              {t('deliveryNotes.page.actions.confirm')}
+            </Button>
+          )}
+          {isConfirmed && can('delivery_notes.cancel') && (
             <Button color="red" variant="light" onClick={() => setDialog('cancel')}>
               {t('deliveryNotes.page.actions.cancel')}
             </Button>

@@ -6,7 +6,8 @@
   "nav": {
     "items": "Items",
     "customers": "Customers",
-    "deliveryNotes": "Delivery notes"
+    "deliveryNotes": "Delivery notes",
+    "activity": "Activity log"
   },
   "pages": {
     "notFound": "Page not found.",
@@ -85,7 +86,13 @@
       "delivery_note_not_draft": "Only a draft can be changed",
       "delivery_note_not_found": "This delivery note doesn't exist",
       "delivery_note_empty": "Add at least one item before confirming",
-      "delivery_note_not_confirmed": "Only a confirmed note can be cancelled"
+      "delivery_note_not_confirmed": "Only a confirmed note can be cancelled",
+      "invalid_credentials": "Wrong username or password",
+      "not_authenticated": "Please log in",
+      "permission_denied": "You don't have permission to do this",
+      "too_many_attempts": "Too many wrong passwords. Try again later.",
+      "wrong_password": "The current password is wrong",
+      "password_too_short": "The new password is too short"
     },
     "fields": {
       "invalid": "Not a valid value",
@@ -286,6 +293,73 @@
       "shortLine": "Short: {{requested}} needed, {{available}} in stock",
       "inactiveItems": "These items are inactive: {{codes}}. Activate them or remove them from the note.",
       "cancelledNote": "Cancelled on {{date}}: {{reason}}"
+    }
+  },
+  "login": {
+    "title": "Log in",
+    "username": "Username",
+    "password": "Password",
+    "submit": "Log in",
+    "logOut": "Log out",
+    "tooManyAttempts_one": "Too many wrong passwords. Try again in {{count}} minute.",
+    "tooManyAttempts_other": "Too many wrong passwords. Try again in {{count}} minutes."
+  },
+  "password": {
+    "title": "Change password",
+    "body": "You'll stay logged in here; your other devices will be logged out.",
+    "current": "Current password",
+    "new": "New password",
+    "repeat": "Repeat the new password",
+    "tooShort": "At least {{count}} characters",
+    "noMatch": "The passwords don't match",
+    "wrong": "This isn't your current password",
+    "changed": "Password changed"
+  },
+  "activity": {
+    "filter": "Show",
+    "everything": "Everything",
+    "empty": "Nothing recorded yet.",
+    "system": "System (command line)",
+    "columns": {
+      "when": "When",
+      "who": "Who",
+      "what": "What",
+      "record": "Record",
+      "details": "Details"
+    },
+    "types": {
+      "item": "Item",
+      "stock_ledger_entry": "Stock movement",
+      "customer": "Customer",
+      "delivery_note": "Delivery note",
+      "user": "User",
+      "unit": "Unit"
+    },
+    "actions": {
+      "item_created": "Created an item",
+      "item_updated": "Edited an item",
+      "item_activated": "Activated an item",
+      "item_deactivated": "Deactivated an item",
+      "unit_created": "Added a unit",
+      "customer_created": "Added a customer",
+      "customer_updated": "Edited a customer",
+      "customer_activated": "Activated a customer",
+      "customer_deactivated": "Deactivated a customer",
+      "stock_opening_recorded": "Recorded opening stock",
+      "stock_received": "Received stock",
+      "stock_adjusted": "Adjusted stock",
+      "delivery_note_created": "Created a delivery note",
+      "delivery_note_updated": "Edited a delivery note",
+      "delivery_note_deleted": "Deleted a draft",
+      "delivery_note_confirmed": "Confirmed a delivery note",
+      "delivery_note_cancelled": "Cancelled a delivery note",
+      "auth_logged_in": "Logged in",
+      "auth_logged_out": "Logged out",
+      "auth_login_failed": "Failed login",
+      "user_created": "User created",
+      "user_password_changed": "Password changed",
+      "user_activated": "User activated",
+      "user_deactivated": "User deactivated"
     }
   }
 }

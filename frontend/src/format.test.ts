@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import { businessTodayIso, formatCost, formatDate, formatMoney, formatQuantity } from './format'
+import {
+  businessTodayIso,
+  formatCost,
+  formatDate,
+  formatDateTime,
+  formatMoney,
+  formatQuantity,
+} from './format'
 
 describe('number formatting', () => {
   it.each([
@@ -60,5 +67,15 @@ describe("today's date", () => {
 
   it('is just before midnight in Riyadh', () => {
     expect(businessTodayIso(new Date('2026-03-01T20:59:59Z'))).toBe('2026-03-01')
+  })
+})
+
+describe('formatDateTime', () => {
+  it('shows a moment in Riyadh time, whatever the device timezone', () => {
+    expect(formatDateTime('2026-11-09T21:30:00Z', 'en')).toBe('10 Nov 2026, 00:30')
+  })
+
+  it('uses western digits in Arabic', () => {
+    expect(formatDateTime('2026-11-09T21:30:00Z', 'ar')).toMatch(/^10 .* 2026.*00:30$/)
   })
 })

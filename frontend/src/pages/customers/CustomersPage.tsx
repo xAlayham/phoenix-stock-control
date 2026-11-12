@@ -27,11 +27,13 @@ import {
   setCustomerActive,
 } from '../../api/customers'
 import { errorMessage } from '../../api/errors'
+import { useCan } from '../../auth/useMe'
 import { ConfirmModal } from '../../components/ConfirmModal'
 import { CustomerFormModal } from './CustomerFormModal'
 
 export function CustomersPage() {
   const { t } = useTranslation()
+  const can = useCan()
   const [search, setSearch] = useState('')
   const [debouncedSearch] = useDebouncedValue(search.trim(), 300)
   const [showInactive, setShowInactive] = useState(false)
@@ -53,9 +55,11 @@ export function CustomersPage() {
     <Stack>
       <Group justify="space-between">
         <Title order={2}>{t('nav.customers')}</Title>
-        <Button leftSection={<IconPlus size={16} />} onClick={() => setEditing(null)}>
-          {t('customers.new')}
-        </Button>
+        {can('customers.manage') && (
+          <Button leftSection={<IconPlus size={16} />} onClick={() => setEditing(null)}>
+            {t('customers.new')}
+          </Button>
+        )}
       </Group>
 
       <Group>
@@ -119,6 +123,7 @@ function CustomersTable({
   onEdit: (customer: Customer) => void
 }) {
   const { t } = useTranslation()
+  const can = useCan()
   const queryClient = useQueryClient()
   // Deactivating asks first; activating is harmless and happens straight away.
   const [confirming, setConfirming] = useState<Customer | null>(null)
@@ -179,27 +184,29 @@ function CustomersTable({
                   )}
                 </Table.Td>
                 <Table.Td>
-                  <Menu position="bottom-end">
-                    <Menu.Target>
-                      <ActionIcon
-                        variant="subtle"
-                        color="gray"
-                        aria-label={`${t('common.actions')} ${customer.code}`}
-                      >
-                        <IconDots size={16} />
-                      </ActionIcon>
-                    </Menu.Target>
-                    <Menu.Dropdown>
-                      <Menu.Item onClick={() => onEdit(customer)}>{t('common.edit')}</Menu.Item>
-                      <Menu.Item
-                        onClick={() =>
-                          customer.is_active ? setConfirming(customer) : toggleActive.mutate(customer)
-                        }
-                      >
-                        {customer.is_active ? t('common.deactivate') : t('common.activate')}
-                      </Menu.Item>
-                    </Menu.Dropdown>
-                  </Menu>
+                  {can('customers.manage') && (
+                    <Menu position="bottom-end">
+                      <Menu.Target>
+                        <ActionIcon
+                          variant="subtle"
+                          color="gray"
+                          aria-label={`${t('common.actions')} ${customer.code}`}
+                        >
+                          <IconDots size={16} />
+                        </ActionIcon>
+                      </Menu.Target>
+                      <Menu.Dropdown>
+                        <Menu.Item onClick={() => onEdit(customer)}>{t('common.edit')}</Menu.Item>
+                        <Menu.Item
+                          onClick={() =>
+                            customer.is_active ? setConfirming(customer) : toggleActive.mutate(customer)
+                          }
+                        >
+                          {customer.is_active ? t('common.deactivate') : t('common.activate')}
+                        </Menu.Item>
+                      </Menu.Dropdown>
+                    </Menu>
+                  )}
                 </Table.Td>
               </Table.Tr>
             ))}
