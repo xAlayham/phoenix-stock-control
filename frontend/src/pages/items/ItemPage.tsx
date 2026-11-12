@@ -22,11 +22,13 @@ import { ApiError } from '../../api/client'
 import { errorMessage } from '../../api/errors'
 import { type ItemWithStock, getItem } from '../../api/items'
 import { type Movement, listMovements } from '../../api/stock'
+import { useCan } from '../../auth/useMe'
 import { formatCost, formatDate, formatMoney, formatQuantity } from '../../format'
 import { type MovementKind, StockMovementModal } from './StockMovementModal'
 
 export function ItemPage() {
   const { t, i18n } = useTranslation()
+  const can = useCan()
   const itemId = Number(useParams().itemId)
   const [recording, setRecording] = useState<MovementKind | null>(null)
 
@@ -85,21 +87,25 @@ export function ItemPage() {
         </div>
 
         <Group>
-          {hasNoMovements && (
+          {hasNoMovements && can('stock.receive') && (
             <Button variant="light" disabled={!data.is_active} onClick={() => setRecording('opening')}>
               {t('item.actions.opening')}
             </Button>
           )}
-          <Button disabled={!data.is_active} onClick={() => setRecording('receipt')}>
-            {t('item.actions.receive')}
-          </Button>
-          <Button
-            variant="default"
-            disabled={!data.is_active}
-            onClick={() => setRecording('adjustment')}
-          >
-            {t('item.actions.adjust')}
-          </Button>
+          {can('stock.receive') && (
+            <Button disabled={!data.is_active} onClick={() => setRecording('receipt')}>
+              {t('item.actions.receive')}
+            </Button>
+          )}
+          {can('stock.adjust') && (
+            <Button
+              variant="default"
+              disabled={!data.is_active}
+              onClick={() => setRecording('adjustment')}
+            >
+              {t('item.actions.adjust')}
+            </Button>
+          )}
         </Group>
       </Group>
 

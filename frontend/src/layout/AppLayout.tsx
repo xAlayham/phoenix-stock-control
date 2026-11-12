@@ -1,20 +1,25 @@
 import { AppShell, Burger, Group, NavLink, Title } from '@mantine/core'
 import { useDisclosure } from '@mantine/hooks'
-import { IconPackage, IconTruckDelivery, IconUsers } from '@tabler/icons-react'
+import { IconHistory, IconPackage, IconTruckDelivery, IconUsers } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
 import { NavLink as RouterNavLink, Outlet } from 'react-router'
 
+import { UserMenu } from '../auth/UserMenu'
+import { useCan } from '../auth/useMe'
 import { LanguageSwitch } from './LanguageSwitch'
 
 const NAV = [
   { to: '/items', label: 'nav.items', icon: IconPackage },
   { to: '/delivery-notes', label: 'nav.deliveryNotes', icon: IconTruckDelivery },
   { to: '/customers', label: 'nav.customers', icon: IconUsers },
+  { to: '/activity', label: 'nav.activity', icon: IconHistory, permission: 'audit_log.view' },
 ] as const
 
 export function AppLayout() {
   const { t } = useTranslation()
   const [opened, { toggle, close }] = useDisclosure()
+  const can = useCan()
+  const nav = NAV.filter((entry) => !('permission' in entry) || can(entry.permission))
 
   return (
     <AppShell
@@ -28,12 +33,15 @@ export function AppLayout() {
             <Burger opened={opened} onClick={toggle} hiddenFrom="sm" size="sm" />
             <Title order={4}>{t('app.title')}</Title>
           </Group>
-          <LanguageSwitch />
+          <Group gap="xs">
+            <LanguageSwitch />
+            <UserMenu />
+          </Group>
         </Group>
       </AppShell.Header>
 
       <AppShell.Navbar p="xs">
-        {NAV.map(({ to, label, icon: Icon }) => (
+        {nav.map(({ to, label, icon: Icon }) => (
           <NavLink
             key={to}
             component={RouterNavLink}

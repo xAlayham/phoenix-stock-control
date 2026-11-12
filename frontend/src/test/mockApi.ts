@@ -1,5 +1,7 @@
 import { vi } from 'vitest'
 
+import { me } from './fixtures'
+
 export interface ApiCall {
   method: string
   path: string
@@ -15,10 +17,13 @@ type Handler = (call: ApiCall) => Reply | Promise<Reply>
  * Replace fetch with a fake backend for one test. Routes are "METHOD /path",
  * where the path may use :id for one segment, e.g. "PATCH /items/:id".
  * Unmatched requests fail the test loudly. Every call is recorded in `calls`.
+ *
+ * Unless a test says otherwise, an admin is logged in ("GET /auth/me").
  */
 export function mockApi(routes: Record<string, Handler | Reply>) {
   const calls: ApiCall[] = []
-  const compiled = Object.entries(routes).map(([route, handler]) => {
+  const withLogin: Record<string, Handler | Reply> = { 'GET /auth/me': [200, me()], ...routes }
+  const compiled = Object.entries(withLogin).map(([route, handler]) => {
     const [method, pattern] = route.split(' ')
     const regex = new RegExp(`^${pattern.replace(/:\w+/g, '[^/]+')}$`)
     return { method, regex, handler }

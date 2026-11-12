@@ -6,10 +6,11 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.deps import SessionDep
+from app.api.deps import CurrentUserDep, SessionDep, require
 from app.api.idempotency import IdempotencyKey, fingerprint, run_idempotent
 from app.errors import AppError
 from app.models import DeliveryNote, DeliveryNoteStatus
+from app.permissions import PermissionCode
 from app.schemas.delivery_notes import (
     CancelRequest,
     CustomerSummary,
@@ -21,6 +22,7 @@ from app.schemas.delivery_notes import (
     DeliveryNoteUpdate,
     ItemSummary,
 )
+from app.services import audit
 from app.services import delivery_notes as service
 
 router = APIRouter(prefix="/delivery-notes", tags=["delivery notes"])
@@ -88,6 +90,28 @@ def _read(session: Session, note: DeliveryNote) -> DeliveryNoteRead:
     )
 
 
+# What a confirmation or cancellation changed, for the activity log.
+_TRANSITION_FIELDS = {
+    "confirmed": ("status", "number", "delivery_date", "customer_name"),
+    "cancelled": ("status", "cancellation_reason"),
+}
+_PREVIOUS_STATUS = {"confirmed": "draft", "cancelled": "confirmed"}
+
+
+def _transitioned(session: Session, actor_id: int, status_: str, note: DeliveryNote):
+    after = audit.snapshot(note)
+    audit.record(
+        session,
+        actor_id,
+        f"delivery_note.{status_}",
+        "delivery_note",
+        note.id,
+        before={"status": _PREVIOUS_STATUS[status_]},
+        after={field: after[field] for field in _TRANSITION_FIELDS[status_]},
+    )
+    return note
+
+
 @router.get("", response_model=DeliveryNotePage)
 def list_delivery_notes(
     session: SessionDep,
@@ -127,26 +151,44 @@ def list_delivery_notes(
     )
 
 
-@router.post("", response_model=DeliveryNoteRead, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "",
+    response_model=DeliveryNoteRead,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[require(PermissionCode.DELIVERY_NOTES_EDIT)],
+)
 def create_delivery_note(
-    payload: DeliveryNoteCreate, session: SessionDep, idempotency_key: IdempotencyKey = None
+    payload: DeliveryNoteCreate,
+    session: SessionDep,
+    user: CurrentUserDep,
+    idempotency_key: IdempotencyKey = None,
 ) -> JSONResponse:
     """Create a draft. Send an Idempotency-Key so a double submit makes one draft."""
 
     def create() -> DeliveryNote:
-        return service.create_draft(
+        note = service.create_draft(
             session,
             _customer_ref(payload.customer_id, payload.customer_name),
             po_number=payload.po_number,
             lines=_lines(payload.lines),
             delivery_date=payload.delivery_date,
             delivery_location=payload.delivery_location,
+            actor_id=user.id,
         )
+        audit.record(
+            session,
+            user.id,
+            "delivery_note.created",
+            "delivery_note",
+            note.id,
+            after=audit.note_snapshot(note),
+        )
+        return note
 
     return run_idempotent(
         session,
         idempotency_key,
-        fingerprint("POST /delivery-notes", payload),
+        fingerprint("POST /delivery-notes", payload, user.id),
         create,
         lambda note: _read(session, note),
         status.HTTP_201_CREATED,
@@ -158,11 +200,16 @@ def get_delivery_note(note_id: int, session: SessionDep) -> DeliveryNoteRead:
     return _read(session, service.get_note_or_404(session, note_id))
 
 
-@router.patch("/{note_id}", response_model=DeliveryNoteRead)
+@router.patch(
+    "/{note_id}",
+    response_model=DeliveryNoteRead,
+    dependencies=[require(PermissionCode.DELIVERY_NOTES_EDIT)],
+)
 def update_delivery_note(
-    note_id: int, payload: DeliveryNoteUpdate, session: SessionDep
+    note_id: int, payload: DeliveryNoteUpdate, session: SessionDep, user: CurrentUserDep
 ) -> DeliveryNoteRead:
     note = service.get_note_or_404(session, note_id)
+    before = audit.note_snapshot(note)
     sent = payload.model_fields_set
     customer = None
     if "customer_id" in sent or "customer_name" in sent:
@@ -176,14 +223,29 @@ def update_delivery_note(
         delivery_location=payload.delivery_location,
         clear_location="delivery_location" in sent and payload.delivery_location is None,
         lines=_lines(payload.lines) if payload.lines is not None else None,
+        actor_id=user.id,
+    )
+    session.refresh(note)  # the replaced lines, as stored
+    audit.record_update(
+        session,
+        user.id,
+        "delivery_note.updated",
+        "delivery_note",
+        note.id,
+        before,
+        audit.note_snapshot(note),
     )
     session.commit()
     return _read(session, note)
 
 
-@router.post("/{note_id}/confirm", response_model=DeliveryNoteRead)
+@router.post(
+    "/{note_id}/confirm",
+    response_model=DeliveryNoteRead,
+    dependencies=[require(PermissionCode.DELIVERY_NOTES_CONFIRM)],
+)
 def confirm_delivery_note(
-    note_id: int, session: SessionDep, idempotency_key: IdempotencyKey = None
+    note_id: int, session: SessionDep, user: CurrentUserDep, idempotency_key: IdempotencyKey = None
 ) -> JSONResponse:
     """Deduct the stock and assign the next number. All or nothing.
 
@@ -193,17 +255,22 @@ def confirm_delivery_note(
     return run_idempotent(
         session,
         idempotency_key,
-        fingerprint(f"POST /delivery-notes/{note_id}/confirm"),
-        lambda: service.confirm(session, note_id),
+        fingerprint(f"POST /delivery-notes/{note_id}/confirm", user_id=user.id),
+        lambda: _transitioned(session, user.id, "confirmed", service.confirm(session, note_id)),
         lambda note: _read(session, note),
     )
 
 
-@router.post("/{note_id}/cancel", response_model=DeliveryNoteRead)
+@router.post(
+    "/{note_id}/cancel",
+    response_model=DeliveryNoteRead,
+    dependencies=[require(PermissionCode.DELIVERY_NOTES_CANCEL)],
+)
 def cancel_delivery_note(
     note_id: int,
     payload: CancelRequest,
     session: SessionDep,
+    user: CurrentUserDep,
     idempotency_key: IdempotencyKey = None,
 ) -> JSONResponse:
     """Cancel a confirmed note: its stock comes back at the original cost, and
@@ -211,14 +278,23 @@ def cancel_delivery_note(
     return run_idempotent(
         session,
         idempotency_key,
-        fingerprint(f"POST /delivery-notes/{note_id}/cancel", payload),
-        lambda: service.cancel(session, note_id, payload.reason),
+        fingerprint(f"POST /delivery-notes/{note_id}/cancel", payload, user.id),
+        lambda: _transitioned(
+            session, user.id, "cancelled", service.cancel(session, note_id, payload.reason)
+        ),
         lambda note: _read(session, note),
     )
 
 
-@router.delete("/{note_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_delivery_note(note_id: int, session: SessionDep) -> Response:
-    service.delete_draft(session, service.get_note_or_404(session, note_id))
+@router.delete(
+    "/{note_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[require(PermissionCode.DELIVERY_NOTES_EDIT)],
+)
+def delete_delivery_note(note_id: int, session: SessionDep, user: CurrentUserDep) -> Response:
+    note = service.get_note_or_404(session, note_id)
+    before = audit.note_snapshot(note)
+    service.delete_draft(session, note)
+    audit.record(session, user.id, "delivery_note.deleted", "delivery_note", note_id, before=before)
     session.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

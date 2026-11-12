@@ -1,3 +1,4 @@
+import type { CurrentUser } from '../api/auth'
 import type { Customer } from '../api/customers'
 import type { DeliveryNote, DeliveryNoteLine, DeliveryNoteSummary } from '../api/deliveryNotes'
 import type { ItemWithStock, Unit } from '../api/items'
@@ -108,6 +109,30 @@ export function deliveryNote(overrides: Partial<DeliveryNote> = {}): DeliveryNot
     profit: null,
     created_at: '2026-11-08T10:00:00Z',
     updated_at: '2026-11-08T10:00:00Z',
+    ...overrides,
+  }
+}
+
+export const ALL_PERMISSIONS = [
+  'audit_log.view',
+  'customers.manage',
+  'delivery_notes.cancel',
+  'delivery_notes.confirm',
+  'delivery_notes.edit',
+  'items.manage',
+  'stock.adjust',
+  'stock.receive',
+  'units.manage',
+]
+
+/** The logged-in user: an admin, unless overridden. */
+export function me(overrides: Partial<CurrentUser> = {}): CurrentUser {
+  return {
+    id: 1,
+    username: 'admin',
+    display_name: 'Abu Khalid',
+    role: 'admin',
+    permissions: ALL_PERMISSIONS,
     ...overrides,
   }
 }

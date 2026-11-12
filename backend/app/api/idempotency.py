@@ -37,9 +37,16 @@ IdempotencyKey = Annotated[
 REPLAYED_HEADER = "Idempotent-Replayed"
 
 
-def fingerprint(endpoint: str, body: BaseModel | None = None) -> str:
-    """What the request asked for, as a hash: the endpoint plus its body."""
-    payload = {"endpoint": endpoint, "body": body.model_dump(mode="json") if body else None}
+def fingerprint(endpoint: str, body: BaseModel | None = None, user_id: int | None = None) -> str:
+    """What the request asked for, as a hash: the endpoint, its body and who sent it.
+
+    Including the user means a key can't be used to read another user's response.
+    """
+    payload = {
+        "endpoint": endpoint,
+        "body": body.model_dump(mode="json") if body else None,
+        "user": user_id,
+    }
     canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(canonical.encode()).hexdigest()
 

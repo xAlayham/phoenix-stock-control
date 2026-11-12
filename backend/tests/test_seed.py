@@ -1,11 +1,12 @@
 from datetime import timedelta
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 
 from app import seed as seed_module
-from app.models import Customer, Item, ItemBalance, StockLedgerEntry
-from app.seed import ITEMS, SeedError, check_can_seed, seed
+from app.models import Customer, Item, ItemBalance, StockLedgerEntry, User
+from app.security import verify_password
+from app.seed import DEV_PASSWORD, DEV_USERNAME, ITEMS, SeedError, check_can_seed, seed
 from app.services.stock import business_today
 
 
@@ -16,6 +17,16 @@ def test_seed_creates_the_sample_items_and_customers(session):
     assert codes == list(range(1, len(ITEMS) + 1))
     assert session.scalar(select(func.count()).select_from(Customer)) == 6
     assert session.scalar(select(func.count()).where(Customer.is_active.is_(False))) == 1
+
+
+def test_seed_creates_a_dev_admin_once(session):
+    seed(session)
+    session.execute(text("TRUNCATE stock_ledger_entries, item_balances, items, customers CASCADE"))
+    seed(session)  # into a database whose items were wiped by hand: no second admin
+
+    admin = session.scalars(select(User).where(User.username == DEV_USERNAME)).one()
+    assert admin.role.name == "admin"
+    assert verify_password(admin.password_hash, DEV_PASSWORD)
 
 
 def test_seeded_balances_match_the_ledger(session):

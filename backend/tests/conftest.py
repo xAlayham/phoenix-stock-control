@@ -1,3 +1,4 @@
+import itertools
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
@@ -5,14 +6,21 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine, create_engine, text
+from sqlalchemy import Engine, create_engine, select, text
 from sqlalchemy.orm import Session, sessionmaker
 
+from app.api.deps import SESSION_COOKIE
 from app.config import settings
 from app.db import get_session
 from app.main import app
+from app.models import Permission, Role, User
+from app.permissions import ADMIN_ROLE
+from app.security import hash_password
+from app.services import auth
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
+
+TEST_PASSWORD = "correct horse battery"
 
 
 @pytest.fixture(scope="session")
@@ -54,9 +62,44 @@ def session(engine: Engine) -> Iterator[Session]:
             transaction.rollback()
 
 
+@pytest.fixture(scope="session")
+def test_password_hash() -> str:
+    """Hashed once per run: hashing is deliberately slow."""
+    return hash_password(TEST_PASSWORD)
+
+
 @pytest.fixture
-def client(session: Session) -> Iterator[TestClient]:
-    """HTTP client for the app, using the rolled-back test session.
+def make_user(session: Session, test_password_hash: str) -> Callable[..., User]:
+    """Create a user whose password is TEST_PASSWORD.
+
+    permissions=None gives the admin role; a list gives the user a new role
+    with exactly those permissions (an empty list: a user who can only read).
+    """
+    numbers = itertools.count(1)
+
+    def make(username: str | None = None, permissions: list[str] | None = None, **fields) -> User:
+        n = next(numbers)
+        if permissions is None:
+            role = session.scalars(select(Role).where(Role.name == ADMIN_ROLE)).one()
+        else:
+            role = Role(
+                name=f"test-role-{n}",
+                permissions=[session.get(Permission, code) for code in permissions],
+            )
+        defaults = {"display_name": f"User {n}", "password_hash": test_password_hash}
+        user = User(username=username or f"user{n}", role=role, **(defaults | fields))
+        session.add(user)
+        # Saved, like a real user: a failed request's rollback mustn't take it away.
+        session.commit()
+        return user
+
+    return make
+
+
+@pytest.fixture
+def client(session: Session, make_user) -> Iterator[TestClient]:
+    """HTTP client for the app, using the rolled-back test session, logged in
+    as an admin. Use log_in_as() to switch user, client.cookies.clear() to log out.
 
     Like the real get_session, a failed request rolls back its own changes
     (to the savepoint the session is at), so tests see what production would.
@@ -72,9 +115,24 @@ def client(session: Session) -> Iterator[TestClient]:
     app.dependency_overrides[get_session] = test_session
     try:
         with TestClient(app) as client:
+            client.cookies.set(SESSION_COOKIE, auth.start_session(session, make_user("tester")))
+            session.commit()
             yield client
     finally:
         app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def log_in_as(session: Session, client: TestClient) -> Callable[[User], None]:
+    """Make `client` act as this user, without going through the login endpoint."""
+
+    def log_in(user: User) -> None:
+        token = auth.start_session(session, user)
+        session.commit()
+        client.cookies.clear()  # also any cookie a login response set
+        client.cookies.set(SESSION_COOKIE, token)
+
+    return log_in
 
 
 @pytest.fixture
@@ -114,7 +172,9 @@ def new_session(engine: Engine) -> Iterator[Callable[[], Session]]:
         connection.execute(
             text(
                 "TRUNCATE stock_ledger_entries, item_balances, delivery_note_lines,"
-                " delivery_notes, items, customers, idempotency_records RESTART IDENTITY CASCADE"
+                " delivery_notes, items, customers, idempotency_records, audit_log, login_sessions,"
+                " users"
+                " RESTART IDENTITY CASCADE"
             )
         )
         connection.execute(text("ALTER SEQUENCE customer_code_seq RESTART"))

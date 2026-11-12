@@ -1,7 +1,9 @@
 """Fill the dev database with realistic sample data.
 
     python -m app.seed            # only into an empty database
-    python -m app.seed --reset    # wipe items, stock, customers and delivery notes first
+    python -m app.seed --reset    # wipe items, stock, customers, delivery notes and users first
+
+Also creates the admin user DEV_USERNAME with password DEV_PASSWORD, if missing.
 
 Item names are the client's real product list; every quantity, cost and
 customer is invented. Stock goes through the real stock service, so the sample
@@ -18,8 +20,9 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.db import SessionLocal
-from app.models import Customer, Item, Unit
-from app.services import stock
+from app.models import Customer, Item, Unit, User
+from app.permissions import ADMIN_ROLE
+from app.services import auth, stock
 
 # (code, Arabic name, English name, minimum stock in kg, opening kg, opening cost per kg)
 ITEMS = [
@@ -77,6 +80,10 @@ INACTIVE_CUSTOMER = {"name": "متجر الأمانة (مغلق)", "phone": "050
 
 OPENING_DAYS_AGO = 60
 
+# For development only: the seed script refuses to run in production.
+DEV_USERNAME = "admin"
+DEV_PASSWORD = "phoenix-dev-password"
+
 
 class SeedError(Exception):
     pass
@@ -90,7 +97,7 @@ def check_can_seed(session: Session, reset: bool) -> None:
 
 
 def wipe(session: Session) -> None:
-    """Delete all items, stock, customers and delivery notes, and restart numbering.
+    """Delete all items, stock, customers, delivery notes and users, and restart numbering.
     Units stay: they come from a migration.
 
     TRUNCATE skips the ledger's append-only trigger, which only guards row-by-row
@@ -99,7 +106,7 @@ def wipe(session: Session) -> None:
     session.execute(
         text(
             "TRUNCATE stock_ledger_entries, item_balances, delivery_note_lines, delivery_notes,"
-            " items, customers RESTART IDENTITY"
+            " items, customers, audit_log, login_sessions, users RESTART IDENTITY"
         )
     )
     session.execute(text("ALTER SEQUENCE customer_code_seq RESTART"))
@@ -154,11 +161,14 @@ def seed(session: Session) -> None:
     session.add(Customer(**INACTIVE_CUSTOMER, is_active=False))
     session.flush()
 
+    if session.scalar(select(User.id).where(User.username == DEV_USERNAME)) is None:
+        auth.create_user(session, DEV_USERNAME, "Admin (dev)", DEV_PASSWORD, ADMIN_ROLE)
+
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Fill the dev database with sample data.")
     parser.add_argument(
-        "--reset", action="store_true", help="wipe items, stock and customers first"
+        "--reset", action="store_true", help="wipe items, stock, customers and users first"
     )
     args = parser.parse_args(argv)
 
@@ -173,6 +183,7 @@ def main(argv: list[str] | None = None) -> int:
         seed(session)
         session.commit()
     print(f"Seeded {len(ITEMS)} items and {len(CUSTOMERS) + 1} customers.")
+    print(f"Log in as {DEV_USERNAME!r} with password {DEV_PASSWORD!r}.")
     return 0
 
 

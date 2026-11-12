@@ -4,10 +4,12 @@ from fastapi import APIRouter, Query, status
 from sqlalchemy import String, cast, or_, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import SessionDep
+from app.api.deps import CurrentUserDep, SessionDep, require
 from app.errors import AppError
 from app.models import Customer, DeliveryNote, DeliveryNoteLine, DeliveryNoteStatus
+from app.permissions import PermissionCode
 from app.schemas.customers import CustomerCreate, CustomerRead, CustomerUpdate, LastPriceRead
+from app.services import audit
 
 router = APIRouter(prefix="/customers", tags=["customers"])
 
@@ -44,10 +46,25 @@ def list_customers(
     return list(session.scalars(stmt))
 
 
-@router.post("", response_model=CustomerRead, status_code=status.HTTP_201_CREATED)
-def create_customer(payload: CustomerCreate, session: SessionDep) -> Customer:
+@router.post(
+    "",
+    response_model=CustomerRead,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[require(PermissionCode.CUSTOMERS_MANAGE)],
+)
+def create_customer(payload: CustomerCreate, session: SessionDep, user: CurrentUserDep) -> Customer:
     customer = Customer(**payload.model_dump())
     session.add(customer)
+    session.flush()
+    session.refresh(customer)  # the code comes from the database
+    audit.record(
+        session,
+        user.id,
+        "customer.created",
+        "customer",
+        customer.id,
+        after=audit.snapshot(customer),
+    )
     session.commit()
     return customer
 
@@ -57,11 +74,28 @@ def get_customer(customer_id: int, session: SessionDep) -> Customer:
     return _get_customer_or_404(session, customer_id)
 
 
-@router.patch("/{customer_id}", response_model=CustomerRead)
-def update_customer(customer_id: int, payload: CustomerUpdate, session: SessionDep) -> Customer:
+@router.patch(
+    "/{customer_id}",
+    response_model=CustomerRead,
+    dependencies=[require(PermissionCode.CUSTOMERS_MANAGE)],
+)
+def update_customer(
+    customer_id: int, payload: CustomerUpdate, session: SessionDep, user: CurrentUserDep
+) -> Customer:
     customer = _get_customer_or_404(session, customer_id)
+    before = audit.snapshot(customer)
     for field, value in payload.model_dump(exclude_unset=True).items():
         setattr(customer, field, value)
+    session.flush()
+    audit.record_update(
+        session,
+        user.id,
+        "customer.updated",
+        "customer",
+        customer.id,
+        before,
+        audit.snapshot(customer),
+    )
     session.commit()
     return customer
 
@@ -108,17 +142,28 @@ def get_last_price(customer_id: int, item_id: int, session: SessionDep) -> LastP
     )
 
 
-@router.post("/{customer_id}/deactivate", response_model=CustomerRead)
-def deactivate_customer(customer_id: int, session: SessionDep) -> Customer:
-    customer = _get_customer_or_404(session, customer_id)
-    customer.is_active = False
-    session.commit()
-    return customer
+@router.post(
+    "/{customer_id}/deactivate",
+    response_model=CustomerRead,
+    dependencies=[require(PermissionCode.CUSTOMERS_MANAGE)],
+)
+def deactivate_customer(customer_id: int, session: SessionDep, user: CurrentUserDep) -> Customer:
+    return _set_active(session, user.id, _get_customer_or_404(session, customer_id), False)
 
 
-@router.post("/{customer_id}/activate", response_model=CustomerRead)
-def activate_customer(customer_id: int, session: SessionDep) -> Customer:
-    customer = _get_customer_or_404(session, customer_id)
-    customer.is_active = True
+@router.post(
+    "/{customer_id}/activate",
+    response_model=CustomerRead,
+    dependencies=[require(PermissionCode.CUSTOMERS_MANAGE)],
+)
+def activate_customer(customer_id: int, session: SessionDep, user: CurrentUserDep) -> Customer:
+    return _set_active(session, user.id, _get_customer_or_404(session, customer_id), True)
+
+
+def _set_active(session: Session, actor_id: int, customer: Customer, active: bool) -> Customer:
+    if customer.is_active != active:
+        customer.is_active = active
+        action = "customer.activated" if active else "customer.deactivated"
+        audit.record(session, actor_id, action, "customer", customer.id)
     session.commit()
     return customer
