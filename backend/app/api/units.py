@@ -2,9 +2,10 @@ from fastapi import APIRouter, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
-from app.api.deps import SessionDep
+from app.api.deps import SessionDep, require
 from app.api.errors import AppError, violated_constraint
 from app.models import Unit
+from app.permissions import PermissionCode
 from app.schemas.units import UnitCreate, UnitRead
 
 router = APIRouter(prefix="/units", tags=["units"])
@@ -15,7 +16,12 @@ def list_units(session: SessionDep) -> list[Unit]:
     return list(session.scalars(select(Unit).order_by(Unit.code)))
 
 
-@router.post("", response_model=UnitRead, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "",
+    response_model=UnitRead,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[require(PermissionCode.UNITS_MANAGE)],
+)
 def create_unit(payload: UnitCreate, session: SessionDep) -> Unit:
     unit = Unit(**payload.model_dump())
     session.add(unit)

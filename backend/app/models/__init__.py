@@ -12,6 +12,7 @@ from app.models.idempotency import IdempotencyRecord
 from app.models.item import Item
 from app.models.stock import EntryType, ItemBalance, StockLedgerEntry
 from app.models.unit import Unit
+from app.models.user import LoginSession, Permission, Role, User, role_permissions
 
 __all__ = [
     "DELIVERY_NOTE_COUNTER",
@@ -25,6 +26,11 @@ __all__ = [
     "IdempotencyRecord",
     "Item",
     "ItemBalance",
+    "LoginSession",
+    "Permission",
+    "Role",
     "StockLedgerEntry",
     "Unit",
+    "User",
+    "role_permissions",
 ]

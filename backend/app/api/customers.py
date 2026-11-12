@@ -4,9 +4,10 @@ from fastapi import APIRouter, Query, status
 from sqlalchemy import String, cast, or_, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import SessionDep
+from app.api.deps import SessionDep, require
 from app.errors import AppError
 from app.models import Customer, DeliveryNote, DeliveryNoteLine, DeliveryNoteStatus
+from app.permissions import PermissionCode
 from app.schemas.customers import CustomerCreate, CustomerRead, CustomerUpdate, LastPriceRead
 
 router = APIRouter(prefix="/customers", tags=["customers"])
@@ -44,7 +45,12 @@ def list_customers(
     return list(session.scalars(stmt))
 
 
-@router.post("", response_model=CustomerRead, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "",
+    response_model=CustomerRead,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[require(PermissionCode.CUSTOMERS_MANAGE)],
+)
 def create_customer(payload: CustomerCreate, session: SessionDep) -> Customer:
     customer = Customer(**payload.model_dump())
     session.add(customer)
@@ -57,7 +63,11 @@ def get_customer(customer_id: int, session: SessionDep) -> Customer:
     return _get_customer_or_404(session, customer_id)
 
 
-@router.patch("/{customer_id}", response_model=CustomerRead)
+@router.patch(
+    "/{customer_id}",
+    response_model=CustomerRead,
+    dependencies=[require(PermissionCode.CUSTOMERS_MANAGE)],
+)
 def update_customer(customer_id: int, payload: CustomerUpdate, session: SessionDep) -> Customer:
     customer = _get_customer_or_404(session, customer_id)
     for field, value in payload.model_dump(exclude_unset=True).items():
@@ -108,7 +118,11 @@ def get_last_price(customer_id: int, item_id: int, session: SessionDep) -> LastP
     )
 
 
-@router.post("/{customer_id}/deactivate", response_model=CustomerRead)
+@router.post(
+    "/{customer_id}/deactivate",
+    response_model=CustomerRead,
+    dependencies=[require(PermissionCode.CUSTOMERS_MANAGE)],
+)
 def deactivate_customer(customer_id: int, session: SessionDep) -> Customer:
     customer = _get_customer_or_404(session, customer_id)
     customer.is_active = False
@@ -116,7 +130,11 @@ def deactivate_customer(customer_id: int, session: SessionDep) -> Customer:
     return customer
 
 
-@router.post("/{customer_id}/activate", response_model=CustomerRead)
+@router.post(
+    "/{customer_id}/activate",
+    response_model=CustomerRead,
+    dependencies=[require(PermissionCode.CUSTOMERS_MANAGE)],
+)
 def activate_customer(customer_id: int, session: SessionDep) -> Customer:
     customer = _get_customer_or_404(session, customer_id)
     customer.is_active = True

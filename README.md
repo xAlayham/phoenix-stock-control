@@ -16,11 +16,22 @@ source .venv/bin/activate
 pip install -e ".[dev]"
 
 alembic upgrade head          # apply migrations to the dev database
-python -m app.seed            # optional: sample items, stock and customers
+python -m app.seed            # optional: sample data and a dev admin (admin / phoenix-dev-password)
 uvicorn app.main:app --reload # http://localhost:8000/docs
 ```
 
-`python -m app.seed --reset` wipes items, stock and customers and seeds again. It refuses to run when `ENVIRONMENT=production`.
+`python -m app.seed --reset` wipes items, stock, customers and users and seeds again. It refuses to run when `ENVIRONMENT=production`.
+
+Every endpoint except `/health` and `/auth/login` needs a login. In `/docs`, call `POST /auth/login` first; the browser keeps the session cookie.
+
+Users are managed from the command line (there is no sign-up page). This works in production too:
+
+```bash
+python -m app.users create ali --name "Ali"   # asks for the password; role admin by default
+python -m app.users set-password ali          # also logs ali out everywhere
+python -m app.users deactivate ali            # ends ali's sessions at once
+python -m app.users list
+```
 
 ## Frontend
 

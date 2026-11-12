@@ -4,8 +4,9 @@ from typing import Annotated
 from fastapi import APIRouter, Query, status
 from fastapi.responses import JSONResponse
 
-from app.api.deps import SessionDep
+from app.api.deps import SessionDep, require
 from app.api.idempotency import IdempotencyKey, fingerprint, run_idempotent
+from app.permissions import PermissionCode
 from app.schemas.stock import (
     AdjustmentCreate,
     InboundStockCreate,
@@ -25,7 +26,12 @@ SAR = Decimal("0.01")
 # valid, so only the key can tell a retry from a genuine second delivery.
 
 
-@router.post("/opening-stock", response_model=StockEntryRead, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/opening-stock",
+    response_model=StockEntryRead,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[require(PermissionCode.STOCK_RECEIVE)],
+)
 def record_opening_stock(
     item_id: int,
     payload: InboundStockCreate,
@@ -42,7 +48,12 @@ def record_opening_stock(
     )
 
 
-@router.post("/receipts", response_model=StockEntryRead, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/receipts",
+    response_model=StockEntryRead,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[require(PermissionCode.STOCK_RECEIVE)],
+)
 def record_receipt(
     item_id: int,
     payload: InboundStockCreate,
@@ -59,7 +70,12 @@ def record_receipt(
     )
 
 
-@router.post("/adjustments", response_model=StockEntryRead, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/adjustments",
+    response_model=StockEntryRead,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[require(PermissionCode.STOCK_ADJUST)],
+)
 def record_adjustment(
     item_id: int,
     payload: AdjustmentCreate,

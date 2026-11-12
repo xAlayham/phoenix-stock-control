@@ -6,10 +6,11 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.deps import SessionDep
+from app.api.deps import SessionDep, require
 from app.api.idempotency import IdempotencyKey, fingerprint, run_idempotent
 from app.errors import AppError
 from app.models import DeliveryNote, DeliveryNoteStatus
+from app.permissions import PermissionCode
 from app.schemas.delivery_notes import (
     CancelRequest,
     CustomerSummary,
@@ -127,7 +128,12 @@ def list_delivery_notes(
     )
 
 
-@router.post("", response_model=DeliveryNoteRead, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "",
+    response_model=DeliveryNoteRead,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[require(PermissionCode.DELIVERY_NOTES_EDIT)],
+)
 def create_delivery_note(
     payload: DeliveryNoteCreate, session: SessionDep, idempotency_key: IdempotencyKey = None
 ) -> JSONResponse:
@@ -158,7 +164,11 @@ def get_delivery_note(note_id: int, session: SessionDep) -> DeliveryNoteRead:
     return _read(session, service.get_note_or_404(session, note_id))
 
 
-@router.patch("/{note_id}", response_model=DeliveryNoteRead)
+@router.patch(
+    "/{note_id}",
+    response_model=DeliveryNoteRead,
+    dependencies=[require(PermissionCode.DELIVERY_NOTES_EDIT)],
+)
 def update_delivery_note(
     note_id: int, payload: DeliveryNoteUpdate, session: SessionDep
 ) -> DeliveryNoteRead:
@@ -181,7 +191,11 @@ def update_delivery_note(
     return _read(session, note)
 
 
-@router.post("/{note_id}/confirm", response_model=DeliveryNoteRead)
+@router.post(
+    "/{note_id}/confirm",
+    response_model=DeliveryNoteRead,
+    dependencies=[require(PermissionCode.DELIVERY_NOTES_CONFIRM)],
+)
 def confirm_delivery_note(
     note_id: int, session: SessionDep, idempotency_key: IdempotencyKey = None
 ) -> JSONResponse:
@@ -199,7 +213,11 @@ def confirm_delivery_note(
     )
 
 
-@router.post("/{note_id}/cancel", response_model=DeliveryNoteRead)
+@router.post(
+    "/{note_id}/cancel",
+    response_model=DeliveryNoteRead,
+    dependencies=[require(PermissionCode.DELIVERY_NOTES_CANCEL)],
+)
 def cancel_delivery_note(
     note_id: int,
     payload: CancelRequest,
@@ -217,7 +235,11 @@ def cancel_delivery_note(
     )
 
 
-@router.delete("/{note_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/{note_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[require(PermissionCode.DELIVERY_NOTES_EDIT)],
+)
 def delete_delivery_note(note_id: int, session: SessionDep) -> Response:
     service.delete_draft(session, service.get_note_or_404(session, note_id))
     session.commit()

@@ -5,9 +5,10 @@ from sqlalchemy import String, cast, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.api.deps import SessionDep
+from app.api.deps import SessionDep, require
 from app.api.errors import AppError, violated_constraint
 from app.models import Item, ItemBalance, Unit
+from app.permissions import PermissionCode
 from app.schemas.items import ItemCreate, ItemRead, ItemUpdate, ItemWithStockRead
 from app.services.stock import average_cost
 
@@ -83,7 +84,12 @@ def _with_stock(item: Item, balance: ItemBalance | None) -> ItemWithStockRead:
     )
 
 
-@router.post("", response_model=ItemRead, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "",
+    response_model=ItemRead,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[require(PermissionCode.ITEMS_MANAGE)],
+)
 def create_item(payload: ItemCreate, session: SessionDep) -> Item:
     _require_unit(session, payload.unit_id)
     item = Item(**payload.model_dump())
@@ -98,7 +104,9 @@ def get_item(item_id: int, session: SessionDep) -> ItemWithStockRead:
     return _with_stock(item, session.get(ItemBalance, item_id))
 
 
-@router.patch("/{item_id}", response_model=ItemRead)
+@router.patch(
+    "/{item_id}", response_model=ItemRead, dependencies=[require(PermissionCode.ITEMS_MANAGE)]
+)
 def update_item(item_id: int, payload: ItemUpdate, session: SessionDep) -> Item:
     item = _get_item_or_404(session, item_id)
     changes = payload.model_dump(exclude_unset=True)
@@ -110,7 +118,11 @@ def update_item(item_id: int, payload: ItemUpdate, session: SessionDep) -> Item:
     return item
 
 
-@router.post("/{item_id}/deactivate", response_model=ItemRead)
+@router.post(
+    "/{item_id}/deactivate",
+    response_model=ItemRead,
+    dependencies=[require(PermissionCode.ITEMS_MANAGE)],
+)
 def deactivate_item(item_id: int, session: SessionDep) -> Item:
     item = _get_item_or_404(session, item_id)
     item.is_active = False
@@ -118,7 +130,11 @@ def deactivate_item(item_id: int, session: SessionDep) -> Item:
     return item
 
 
-@router.post("/{item_id}/activate", response_model=ItemRead)
+@router.post(
+    "/{item_id}/activate",
+    response_model=ItemRead,
+    dependencies=[require(PermissionCode.ITEMS_MANAGE)],
+)
 def activate_item(item_id: int, session: SessionDep) -> Item:
     item = _get_item_or_404(session, item_id)
     item.is_active = True
