@@ -16,6 +16,7 @@ class PermissionCode(StrEnum):
     DELIVERY_NOTES_EDIT = "delivery_notes.edit"  # create, edit and delete drafts
     DELIVERY_NOTES_CONFIRM = "delivery_notes.confirm"
     DELIVERY_NOTES_CANCEL = "delivery_notes.cancel"
+    AUDIT_LOG_VIEW = "audit_log.view"
 
 
 ADMIN_ROLE = "admin"

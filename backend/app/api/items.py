@@ -5,11 +5,12 @@ from sqlalchemy import String, cast, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.api.deps import SessionDep, require
+from app.api.deps import CurrentUserDep, SessionDep, require
 from app.api.errors import AppError, violated_constraint
 from app.models import Item, ItemBalance, Unit
 from app.permissions import PermissionCode
 from app.schemas.items import ItemCreate, ItemRead, ItemUpdate, ItemWithStockRead
+from app.services import audit
 from app.services.stock import average_cost
 
 router = APIRouter(prefix="/items", tags=["items"])
@@ -31,9 +32,10 @@ def _require_unit(session: Session, unit_id: int) -> None:
         )
 
 
-def _commit(session: Session) -> None:
+def _flush(session: Session) -> None:
+    """Write pending changes now, turning a duplicate code into a 409."""
     try:
-        session.commit()
+        session.flush()
     except IntegrityError as exc:
         session.rollback()
         if violated_constraint(exc) == "uq_items_code":
@@ -90,11 +92,13 @@ def _with_stock(item: Item, balance: ItemBalance | None) -> ItemWithStockRead:
     status_code=status.HTTP_201_CREATED,
     dependencies=[require(PermissionCode.ITEMS_MANAGE)],
 )
-def create_item(payload: ItemCreate, session: SessionDep) -> Item:
+def create_item(payload: ItemCreate, session: SessionDep, user: CurrentUserDep) -> Item:
     _require_unit(session, payload.unit_id)
     item = Item(**payload.model_dump())
     session.add(item)
-    _commit(session)
+    _flush(session)
+    audit.record(session, user.id, "item.created", "item", item.id, after=audit.snapshot(item))
+    session.commit()
     return item
 
 
@@ -107,14 +111,21 @@ def get_item(item_id: int, session: SessionDep) -> ItemWithStockRead:
 @router.patch(
     "/{item_id}", response_model=ItemRead, dependencies=[require(PermissionCode.ITEMS_MANAGE)]
 )
-def update_item(item_id: int, payload: ItemUpdate, session: SessionDep) -> Item:
+def update_item(
+    item_id: int, payload: ItemUpdate, session: SessionDep, user: CurrentUserDep
+) -> Item:
     item = _get_item_or_404(session, item_id)
+    before = audit.snapshot(item)
     changes = payload.model_dump(exclude_unset=True)
     if "unit_id" in changes:
         _require_unit(session, changes["unit_id"])
     for field, value in changes.items():
         setattr(item, field, value)
-    _commit(session)
+    _flush(session)
+    audit.record_update(
+        session, user.id, "item.updated", "item", item.id, before, audit.snapshot(item)
+    )
+    session.commit()
     return item
 
 
@@ -123,11 +134,8 @@ def update_item(item_id: int, payload: ItemUpdate, session: SessionDep) -> Item:
     response_model=ItemRead,
     dependencies=[require(PermissionCode.ITEMS_MANAGE)],
 )
-def deactivate_item(item_id: int, session: SessionDep) -> Item:
-    item = _get_item_or_404(session, item_id)
-    item.is_active = False
-    _commit(session)
-    return item
+def deactivate_item(item_id: int, session: SessionDep, user: CurrentUserDep) -> Item:
+    return _set_active(session, user.id, _get_item_or_404(session, item_id), False)
 
 
 @router.post(
@@ -135,8 +143,14 @@ def deactivate_item(item_id: int, session: SessionDep) -> Item:
     response_model=ItemRead,
     dependencies=[require(PermissionCode.ITEMS_MANAGE)],
 )
-def activate_item(item_id: int, session: SessionDep) -> Item:
-    item = _get_item_or_404(session, item_id)
-    item.is_active = True
-    _commit(session)
+def activate_item(item_id: int, session: SessionDep, user: CurrentUserDep) -> Item:
+    return _set_active(session, user.id, _get_item_or_404(session, item_id), True)
+
+
+def _set_active(session: Session, actor_id: int, item: Item, active: bool) -> Item:
+    if item.is_active != active:  # already so: nothing happened, nothing to log
+        item.is_active = active
+        action = "item.activated" if active else "item.deactivated"
+        audit.record(session, actor_id, action, "item", item.id)
+    session.commit()
     return item

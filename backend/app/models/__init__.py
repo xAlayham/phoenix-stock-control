@@ -1,5 +1,6 @@
 # Import every model module here, so Base.metadata knows all tables.
 # Alembic autogenerate (migrations/env.py) imports this package.
+from app.models.audit import AuditEntry
 from app.models.counter import DELIVERY_NOTE_COUNTER, DocumentCounter
 from app.models.customer import Customer
 from app.models.delivery_note import (
@@ -15,6 +16,7 @@ from app.models.unit import Unit
 from app.models.user import LoginSession, Permission, Role, User, role_permissions
 
 __all__ = [
+    "AuditEntry",
     "DELIVERY_NOTE_COUNTER",
     "MAX_LINES",
     "Customer",

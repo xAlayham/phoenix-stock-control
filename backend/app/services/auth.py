@@ -18,6 +18,7 @@ from app.security import (
     token_hash,
     verify_password,
 )
+from app.services import audit
 
 SESSION_LIFETIME = timedelta(days=30)
 MAX_FAILED_LOGINS = 10
@@ -70,16 +71,20 @@ def log_in(session: Session, username: str, password: str) -> tuple[User, str]:
     The user row is locked while checking, so parallel guesses are counted one
     by one and none slips past the limit.
     """
+    name = normalize_username(username)
     user = session.scalars(
-        select(User).where(User.username == normalize_username(username)).with_for_update()
+        select(User).where(User.username == name).with_for_update()
     ).one_or_none()
     if user is None or not user.is_active:
         verify_password(DUMMY_HASH, password)  # same time as a real check
+        reason = "unknown_user" if user is None else "inactive"
+        _log_failure(session, user, name, reason)
         raise _invalid_credentials()
 
     moment = now()
     if user.locked_until is not None and user.locked_until > moment:
         wait = math.ceil((user.locked_until - moment).total_seconds())
+        _log_failure(session, user, name, "locked")
         raise AppError(
             status.HTTP_429_TOO_MANY_REQUESTS,
             "too_many_attempts",
@@ -92,7 +97,7 @@ def log_in(session: Session, username: str, password: str) -> tuple[User, str]:
         if user.failed_login_count >= MAX_FAILED_LOGINS:
             user.locked_until = moment + LOCKOUT
             user.failed_login_count = 0
-        session.commit()
+        _log_failure(session, user, name, "wrong_password")
         raise _invalid_credentials()
 
     user.failed_login_count = 0
@@ -106,8 +111,22 @@ def log_in(session: Session, username: str, password: str) -> tuple[User, str]:
         )
     )
     token = start_session(session, user)
+    audit.record(session, user.id, "auth.logged_in", "user", user.id)
     session.commit()
     return user, token
+
+
+def _log_failure(session: Session, user: User | None, username: str, reason: str) -> None:
+    """Record a refused login and commit (with the failure count), before the error."""
+    audit.record(
+        session,
+        None,  # nobody is logged in
+        "auth.login_failed",
+        "user",
+        None if user is None else user.id,
+        after={"username": username, "reason": reason},
+    )
+    session.commit()
 
 
 def start_session(session: Session, user: User) -> str:
@@ -123,7 +142,13 @@ def start_session(session: Session, user: User) -> str:
 
 
 def log_out(session: Session, token: str) -> None:
-    session.execute(delete(LoginSession).where(LoginSession.token_hash == token_hash(token)))
+    user_id = session.scalar(
+        delete(LoginSession)
+        .where(LoginSession.token_hash == token_hash(token))
+        .returning(LoginSession.user_id)
+    )
+    if user_id is not None:
+        audit.record(session, user_id, "auth.logged_out", "user", user_id)
     session.commit()
 
 
@@ -169,9 +194,14 @@ def get_user(session: Session, username: str) -> User:
 
 
 def create_user(
-    session: Session, username: str, display_name: str, password: str, role: str
+    session: Session,
+    username: str,
+    display_name: str,
+    password: str,
+    role: str,
+    actor_id: int | None = None,
 ) -> User:
-    """Doesn't commit."""
+    """Doesn't commit. actor_id None: from the command line or the seed script."""
     name = normalize_username(username)
     if not 3 <= len(name) <= 50:
         raise UserError("Usernames are 3 to 50 characters")
@@ -189,6 +219,8 @@ def create_user(
     )
     session.add(user)
     session.flush()
+    after = audit.snapshot(user) | {"role": role_row.name}
+    audit.record(session, actor_id, "user.created", "user", user.id, after=after)
     return user
 
 
@@ -196,17 +228,36 @@ def end_all_sessions(session: Session, user: User) -> None:
     session.execute(delete(LoginSession).where(LoginSession.user_id == user.id))
 
 
-def set_password(session: Session, user: User, password: str) -> None:
+def set_password(session: Session, user: User, password: str, actor_id: int | None = None) -> None:
     """Also logs the user out everywhere and lifts a lockout. Doesn't commit."""
     check_password_rules(password)
+    audit.record(session, actor_id, "user.password_changed", "user", user.id)
     user.password_hash = hash_password(password)
     user.failed_login_count = 0
     user.locked_until = None
     end_all_sessions(session, user)
 
 
-def set_active(session: Session, user: User, active: bool) -> None:
+def set_active(session: Session, user: User, active: bool, actor_id: int | None = None) -> None:
     """Deactivating logs the user out everywhere. Doesn't commit."""
+    if user.is_active != active:
+        action = "user.activated" if active else "user.deactivated"
+        audit.record(session, actor_id, action, "user", user.id)
     user.is_active = active
     if not active:
         end_all_sessions(session, user)
+
+
+def change_own_password(session: Session, user_id: int, current: str, new: str) -> str:
+    """For a logged-in user. Ends all their sessions, including this one, and
+    returns a new session token for the browser that asked. Commits."""
+    user = session.get(User, user_id, with_for_update=True)
+    assert user is not None  # the caller is logged in as this user
+    if not verify_password(user.password_hash, current):
+        raise AppError(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "wrong_password", "The current password is wrong"
+        )
+    set_password(session, user, new, actor_id=user.id)
+    token = start_session(session, user)
+    session.commit()
+    return token

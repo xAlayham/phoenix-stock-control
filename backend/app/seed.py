@@ -106,7 +106,7 @@ def wipe(session: Session) -> None:
     session.execute(
         text(
             "TRUNCATE stock_ledger_entries, item_balances, delivery_note_lines, delivery_notes,"
-            " items, customers, login_sessions, users RESTART IDENTITY"
+            " items, customers, audit_log, login_sessions, users RESTART IDENTITY"
         )
     )
     session.execute(text("ALTER SEQUENCE customer_code_seq RESTART"))

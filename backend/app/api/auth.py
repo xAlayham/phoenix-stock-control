@@ -12,7 +12,7 @@ from fastapi import APIRouter, Cookie, Response, status
 
 from app.api.deps import SESSION_COOKIE, CurrentUserDep, SessionDep
 from app.config import settings
-from app.schemas.auth import LoginRequest, UserRead
+from app.schemas.auth import LoginRequest, PasswordChange, UserRead
 from app.services import auth
 from app.services.auth import CurrentUser
 
@@ -29,9 +29,7 @@ def _read(user: CurrentUser) -> UserRead:
     )
 
 
-@router.post("/login", response_model=UserRead)
-def log_in(payload: LoginRequest, session: SessionDep, response: Response) -> UserRead:
-    user, token = auth.log_in(session, payload.username, payload.password)
+def _set_cookie(response: Response, token: str) -> None:
     response.set_cookie(
         SESSION_COOKIE,
         token,
@@ -40,6 +38,12 @@ def log_in(payload: LoginRequest, session: SessionDep, response: Response) -> Us
         samesite="lax",
         secure=settings.environment == "production",
     )
+
+
+@router.post("/login", response_model=UserRead)
+def log_in(payload: LoginRequest, session: SessionDep, response: Response) -> UserRead:
+    user, token = auth.log_in(session, payload.username, payload.password)
+    _set_cookie(response, token)
     current = auth.user_for_token(session, token)
     assert current is not None  # just created
     return _read(current)
@@ -60,3 +64,15 @@ def log_out(
 @router.get("/me", response_model=UserRead)
 def me(user: CurrentUserDep) -> UserRead:
     return _read(user)
+
+
+@router.post("/password", status_code=status.HTTP_204_NO_CONTENT)
+def change_password(payload: PasswordChange, session: SessionDep, user: CurrentUserDep) -> Response:
+    """Change your own password. Logs you out on every other device; this browser
+    gets a fresh session."""
+    token = auth.change_own_password(
+        session, user.id, payload.current_password, payload.new_password
+    )
+    response = Response(status_code=status.HTTP_204_NO_CONTENT)
+    _set_cookie(response, token)
+    return response

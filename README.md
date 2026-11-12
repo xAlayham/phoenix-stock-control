@@ -33,6 +33,8 @@ python -m app.users deactivate ali            # ends ali's sessions at once
 python -m app.users list
 ```
 
+Every change, login and failed login is recorded in the activity log (`GET /audit-log`, or Activity log in the app), which can't be edited or deleted.
+
 ## Frontend
 
 Needs Node 24. Run the backend first (above), then:

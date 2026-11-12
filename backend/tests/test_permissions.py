@@ -32,6 +32,8 @@ REQUIRED = {
 
 # Open to anyone: logging in and out, and the uptime check.
 PUBLIC = {"POST /auth/login", "POST /auth/logout", "GET /health"}
+# Changes any logged-in user may make to their own account.
+OWN_ACCOUNT = {"POST /auth/password"}
 
 
 def endpoints():
@@ -54,7 +56,7 @@ def error_of(response):
 def test_every_change_is_listed():
     changes = {endpoint for endpoint in endpoints() if not endpoint.startswith("GET ")}
 
-    assert changes - PUBLIC == set(REQUIRED)
+    assert changes - PUBLIC - OWN_ACCOUNT == set(REQUIRED)
 
 
 @pytest.mark.parametrize("endpoint", sorted(set(endpoints()) - PUBLIC))
@@ -97,6 +99,14 @@ def test_reading_needs_no_permission(client, make_user, log_in_as, create_item):
 
     assert client.get("/items").status_code == 200
     assert client.get("/delivery-notes").status_code == 200
+
+
+def test_the_activity_log_needs_its_permission(client, make_user, log_in_as):
+    log_in_as(make_user(permissions=[code for code in PermissionCode if code != "audit_log.view"]))
+    assert client.get("/audit-log").status_code == 403
+
+    log_in_as(make_user(permissions=["audit_log.view"]))
+    assert client.get("/audit-log").status_code == 200
 
 
 def test_the_permissions_in_the_database_match_the_code(session):

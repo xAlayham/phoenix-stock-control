@@ -13,3 +13,8 @@ class UserRead(BaseModel):
     display_name: str
     role: str
     permissions: list[str]  # sorted
+
+
+class PasswordChange(BaseModel):
+    current_password: str = Field(min_length=1, max_length=256)
+    new_password: str = Field(min_length=1, max_length=256)

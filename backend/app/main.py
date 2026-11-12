@@ -1,7 +1,7 @@
 from fastapi import Depends, FastAPI
 from sqlalchemy import text
 
-from app.api import auth, customers, delivery_notes, items, stock, units
+from app.api import audit, auth, customers, delivery_notes, items, stock, units
 from app.api.deps import SessionDep, current_user
 from app.api.errors import register_error_handlers
 
@@ -12,7 +12,14 @@ app.include_router(auth.router)
 # Everything else needs a logged-in user. Endpoints that change data also
 # check a permission (see require() in app/api/deps.py).
 _logged_in = [Depends(current_user)]
-for router in (units.router, items.router, stock.router, customers.router, delivery_notes.router):
+for router in (
+    units.router,
+    items.router,
+    stock.router,
+    customers.router,
+    delivery_notes.router,
+    audit.router,
+):
     app.include_router(router, dependencies=_logged_in)
 
 

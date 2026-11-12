@@ -4,8 +4,9 @@ from typing import Annotated
 from fastapi import APIRouter, Query, status
 from fastapi.responses import JSONResponse
 
-from app.api.deps import SessionDep, require
+from app.api.deps import CurrentUserDep, SessionDep, require
 from app.api.idempotency import IdempotencyKey, fingerprint, run_idempotent
+from app.models import StockLedgerEntry
 from app.permissions import PermissionCode
 from app.schemas.stock import (
     AdjustmentCreate,
@@ -15,11 +16,18 @@ from app.schemas.stock import (
     StockEntryRead,
     StockRead,
 )
-from app.services import stock
+from app.services import audit, stock
 
 router = APIRouter(prefix="/items/{item_id}", tags=["stock"])
 
 SAR = Decimal("0.01")
+
+
+def _logged(session, actor_id: int, action: str, entry: StockLedgerEntry) -> StockLedgerEntry:
+    audit.record(
+        session, actor_id, action, "stock_ledger_entry", entry.id, after=audit.snapshot(entry)
+    )
+    return entry
 
 
 # Stock movements accept an Idempotency-Key: two identical receipts are both
@@ -36,13 +44,19 @@ def record_opening_stock(
     item_id: int,
     payload: InboundStockCreate,
     session: SessionDep,
+    user: CurrentUserDep,
     idempotency_key: IdempotencyKey = None,
 ) -> JSONResponse:
     return run_idempotent(
         session,
         idempotency_key,
-        fingerprint(f"POST /items/{item_id}/opening-stock", payload),
-        lambda: stock.record_opening_stock(session, item_id, **payload.model_dump()),
+        fingerprint(f"POST /items/{item_id}/opening-stock", payload, user.id),
+        lambda: _logged(
+            session,
+            user.id,
+            "stock.opening_recorded",
+            stock.record_opening_stock(session, item_id, **payload.model_dump()),
+        ),
         StockEntryRead.model_validate,
         status.HTTP_201_CREATED,
     )
@@ -58,13 +72,19 @@ def record_receipt(
     item_id: int,
     payload: InboundStockCreate,
     session: SessionDep,
+    user: CurrentUserDep,
     idempotency_key: IdempotencyKey = None,
 ) -> JSONResponse:
     return run_idempotent(
         session,
         idempotency_key,
-        fingerprint(f"POST /items/{item_id}/receipts", payload),
-        lambda: stock.record_receipt(session, item_id, **payload.model_dump()),
+        fingerprint(f"POST /items/{item_id}/receipts", payload, user.id),
+        lambda: _logged(
+            session,
+            user.id,
+            "stock.received",
+            stock.record_receipt(session, item_id, **payload.model_dump()),
+        ),
         StockEntryRead.model_validate,
         status.HTTP_201_CREATED,
     )
@@ -80,13 +100,19 @@ def record_adjustment(
     item_id: int,
     payload: AdjustmentCreate,
     session: SessionDep,
+    user: CurrentUserDep,
     idempotency_key: IdempotencyKey = None,
 ) -> JSONResponse:
     return run_idempotent(
         session,
         idempotency_key,
-        fingerprint(f"POST /items/{item_id}/adjustments", payload),
-        lambda: stock.record_adjustment(session, item_id, **payload.model_dump()),
+        fingerprint(f"POST /items/{item_id}/adjustments", payload, user.id),
+        lambda: _logged(
+            session,
+            user.id,
+            "stock.adjusted",
+            stock.record_adjustment(session, item_id, **payload.model_dump()),
+        ),
         StockEntryRead.model_validate,
         status.HTTP_201_CREATED,
     )

@@ -35,7 +35,7 @@ from app.models import (
     Item,
     StockLedgerEntry,
 )
-from app.services import stock
+from app.services import audit, stock
 from app.services.stock import business_today
 
 TRANSITIONS: dict[str, set[str]] = {
@@ -80,8 +80,10 @@ def create_draft(
     lines: list[LineInput],
     delivery_date: date | None = None,
     delivery_location: str | None = None,
+    actor_id: int | None = None,
 ) -> DeliveryNote:
-    resolved = _resolve_customer(session, customer)
+    """`actor_id`: who is doing it, for the activity log of a customer created on the way."""
+    resolved = _resolve_customer(session, customer, actor_id)
     note = DeliveryNote(
         status=DeliveryNoteStatus.DRAFT,
         customer=resolved,
@@ -106,11 +108,12 @@ def update_draft(
     delivery_location: str | None = None,
     clear_location: bool = False,
     lines: list[LineInput] | None = None,
+    actor_id: int | None = None,
 ) -> DeliveryNote:
     """Change a draft. Only the arguments given change; `lines` replaces all lines."""
     _require_draft(note, "edit")
     if customer is not None:
-        note.customer = _resolve_customer(session, customer)
+        note.customer = _resolve_customer(session, customer, actor_id)
     if po_number is not None:
         note.po_number = po_number
     if delivery_date is not None:
@@ -307,7 +310,7 @@ def _require_draft(note: DeliveryNote, action: str) -> None:
         )
 
 
-def _resolve_customer(session: Session, ref: CustomerRef) -> Customer:
+def _resolve_customer(session: Session, ref: CustomerRef, actor_id: int | None) -> Customer:
     if ref.id is not None:
         customer = session.get(Customer, ref.id)
         if customer is None:
@@ -339,6 +342,15 @@ def _resolve_customer(session: Session, ref: CustomerRef) -> Customer:
     customer = Customer(name=name)
     session.add(customer)
     session.flush()
+    session.refresh(customer)  # the code comes from the database
+    audit.record(
+        session,
+        actor_id,
+        "customer.created",
+        "customer",
+        customer.id,
+        after=audit.snapshot(customer),
+    )
     return customer
 
 

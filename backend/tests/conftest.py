@@ -89,7 +89,8 @@ def make_user(session: Session, test_password_hash: str) -> Callable[..., User]:
         defaults = {"display_name": f"User {n}", "password_hash": test_password_hash}
         user = User(username=username or f"user{n}", role=role, **(defaults | fields))
         session.add(user)
-        session.flush()
+        # Saved, like a real user: a failed request's rollback mustn't take it away.
+        session.commit()
         return user
 
     return make
@@ -115,6 +116,7 @@ def client(session: Session, make_user) -> Iterator[TestClient]:
     try:
         with TestClient(app) as client:
             client.cookies.set(SESSION_COOKIE, auth.start_session(session, make_user("tester")))
+            session.commit()
             yield client
     finally:
         app.dependency_overrides.clear()
@@ -125,7 +127,10 @@ def log_in_as(session: Session, client: TestClient) -> Callable[[User], None]:
     """Make `client` act as this user, without going through the login endpoint."""
 
     def log_in(user: User) -> None:
-        client.cookies.set(SESSION_COOKIE, auth.start_session(session, user))
+        token = auth.start_session(session, user)
+        session.commit()
+        client.cookies.clear()  # also any cookie a login response set
+        client.cookies.set(SESSION_COOKIE, token)
 
     return log_in
 
@@ -167,7 +172,8 @@ def new_session(engine: Engine) -> Iterator[Callable[[], Session]]:
         connection.execute(
             text(
                 "TRUNCATE stock_ledger_entries, item_balances, delivery_note_lines,"
-                " delivery_notes, items, customers, idempotency_records, login_sessions, users"
+                " delivery_notes, items, customers, idempotency_records, audit_log, login_sessions,"
+                " users"
                 " RESTART IDENTITY CASCADE"
             )
         )

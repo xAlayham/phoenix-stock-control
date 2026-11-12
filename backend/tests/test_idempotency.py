@@ -241,3 +241,15 @@ def test_retries_arriving_at_the_same_moment_do_the_work_once(new_session):
     with new_session() as session:
         assert session.scalar(select(func.count()).select_from(StockLedgerEntry)) == 1
         assert session.get(ItemBalance, item_id).quantity == 10
+
+
+def test_a_key_belongs_to_the_user_who_sent_it(client, session, item, make_user, log_in_as):
+    """Another user sending the same key doesn't get the first user's response."""
+    assert receive(client, item, key="shared").status_code == 201
+    log_in_as(make_user("sami"))
+
+    response = receive(client, item, key="shared")
+
+    assert response.status_code == 422
+    assert error_code(response) == "idempotency_key_reused"
+    assert entries(session, "receipt") == 1
