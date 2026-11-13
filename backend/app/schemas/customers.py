@@ -105,3 +105,13 @@ class LastPriceRead(BaseModel):
     delivery_note_id: int | None
     delivery_note_number: int | None
     delivery_date: date | None
+
+
+class CustomerTotalsRead(BaseModel):
+    """Over the customer's confirmed delivery notes (not drafts or cancelled ones)."""
+
+    delivery_notes: int
+    sales: Decimal  # SAR, rounded to 2 decimal places
+    cost: Decimal  # what the delivered stock cost (average cost when confirmed)
+    profit: Decimal
+    last_delivery_date: date | None

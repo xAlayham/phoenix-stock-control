@@ -3,6 +3,7 @@ import { Navigate, type RouteObject } from 'react-router'
 import { LoginPage } from './auth/LoginPage'
 import { RequireLogin } from './auth/RequireLogin'
 import { ActivityPage } from './pages/activity/ActivityPage'
+import { CustomerPage } from './pages/customers/CustomerPage'
 import { CustomersPage } from './pages/customers/CustomersPage'
 import { DeliveryNoteFormPage } from './pages/deliveryNotes/DeliveryNoteFormPage'
 import { DeliveryNotePage } from './pages/deliveryNotes/DeliveryNotePage'
@@ -24,6 +25,7 @@ export const routes: RouteObject[] = [
       { path: 'delivery-notes/:noteId', element: <DeliveryNotePage /> },
       { path: 'delivery-notes/:noteId/edit', element: <DeliveryNoteFormPage /> },
       { path: 'customers', element: <CustomersPage /> },
+      { path: 'customers/:customerId', element: <CustomerPage /> },
       { path: 'activity', element: <ActivityPage /> },
       { path: '*', element: <NotFound /> },
     ],

@@ -1,3 +1,5 @@
+import logging
+from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Annotated, Literal
 
@@ -8,8 +10,10 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import CurrentUserDep, SessionDep, require
 from app.api.idempotency import IdempotencyKey, fingerprint, run_idempotent
+from app.config import settings
 from app.errors import AppError
 from app.models import DeliveryNote, DeliveryNoteStatus
+from app.pdf import delivery_note as printed
 from app.permissions import PermissionCode
 from app.schemas.delivery_notes import (
     CancelRequest,
@@ -26,6 +30,7 @@ from app.services import audit
 from app.services import delivery_notes as service
 
 router = APIRouter(prefix="/delivery-notes", tags=["delivery notes"])
+logger = logging.getLogger(__name__)
 
 SAR = Decimal("0.01")
 
@@ -119,11 +124,24 @@ def list_delivery_notes(
         Literal["draft", "confirmed", "cancelled"] | None, Query(alias="status")
     ] = None,
     customer_id: int | None = None,
+    date_from: date | None = None,
+    date_to: date | None = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     before_id: int | None = None,
 ) -> DeliveryNotePage:
-    """Newest first. Filter by status and/or customer; page with `before_id`."""
+    """Newest first. Filter by status, customer and delivery date (`date_from`
+    and `date_to` both included); page with `before_id`."""
+    if date_from is not None and date_to is not None and date_from > date_to:
+        raise AppError(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "date_range_invalid",
+            "date_from is after date_to",
+        )
     stmt = select(DeliveryNote).order_by(DeliveryNote.id.desc()).limit(limit + 1)
+    if date_from is not None:
+        stmt = stmt.where(DeliveryNote.delivery_date >= date_from)
+    if date_to is not None:
+        stmt = stmt.where(DeliveryNote.delivery_date <= date_to)
     if status_ is not None:
         stmt = stmt.where(DeliveryNote.status == status_)
     if customer_id is not None:
@@ -198,6 +216,43 @@ def create_delivery_note(
 @router.get("/{note_id}", response_model=DeliveryNoteRead)
 def get_delivery_note(note_id: int, session: SessionDep) -> DeliveryNoteRead:
     return _read(session, service.get_note_or_404(session, note_id))
+
+
+@router.get(
+    "/{note_id}/pdf",
+    response_class=Response,
+    responses={200: {"content": {"application/pdf": {}}, "description": "The printed note"}},
+)
+def print_delivery_note(note_id: int, session: SessionDep) -> Response:
+    """The note on the company's template, without prices, ready to print.
+    Confirmed and cancelled notes only (a cancelled one is stamped as such)."""
+    note = service.get_note_or_404(session, note_id)
+    if note.status == DeliveryNoteStatus.DRAFT:
+        raise AppError(
+            status.HTTP_409_CONFLICT,
+            "delivery_note_not_confirmed",
+            "Only confirmed notes can be printed",
+        )
+    try:
+        pdf = printed.render(note, settings.delivery_note_template)
+    except printed.TemplateError as error:
+        # The details (a server path) go to the server's log, not to the browser.
+        logger.error("Can't print delivery notes: %s", error)
+        raise AppError(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "pdf_template_unavailable",
+            "The delivery note template isn't set up on the server",
+        ) from error
+    return Response(
+        pdf,
+        media_type="application/pdf",
+        headers={
+            # "inline": the browser shows it (and its print button) instead of downloading.
+            "Content-Disposition": f'inline; filename="delivery-note-{note.number}.pdf"',
+            # It changes if the note is cancelled; always fetch it fresh.
+            "Cache-Control": "no-store",
+        },
+    )
 
 
 @router.patch(

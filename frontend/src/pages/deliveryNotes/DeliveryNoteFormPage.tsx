@@ -22,9 +22,9 @@ import { IconArrowBack, IconPlus, IconTrash } from '@tabler/icons-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 
-import { type Customer, listCustomers } from '../../api/customers'
+import { type Customer, getCustomer, listCustomers } from '../../api/customers'
 import {
   type CustomerSummary,
   type DeliveryNote,
@@ -63,18 +63,33 @@ const newLine = (): LineValues => ({
   unit_price: '',
 })
 
-/** /delivery-notes/new, or /delivery-notes/:noteId/edit for a draft. */
+/**
+ * /delivery-notes/new, or /delivery-notes/:noteId/edit for a draft.
+ * /delivery-notes/new?customer=5 starts with that customer picked.
+ */
 export function DeliveryNoteFormPage() {
   const { t } = useTranslation()
   const { noteId } = useParams()
   const id = noteId === undefined ? null : Number(noteId)
+  const customerId = Number(useSearchParams()[0].get('customer'))
+  const startWith = id === null && Number.isInteger(customerId) && customerId > 0 ? customerId : null
   const existing = useQuery({
     queryKey: ['delivery-notes', id],
     queryFn: () => getDeliveryNote(id as number),
     enabled: id !== null,
   })
+  const customer = useQuery({
+    queryKey: ['customers', startWith],
+    queryFn: () => getCustomer(startWith as number),
+    enabled: startWith !== null,
+  })
 
-  if (id === null) return <DeliveryNoteForm note={null} />
+  if (id === null) {
+    if (startWith !== null && customer.isPending) return <Loader />
+    // An inactive customer can't be picked; start empty instead, as if no one was given.
+    const picked = customer.data?.is_active ? customer.data : null
+    return <DeliveryNoteForm note={null} customer={picked} />
+  }
   if (existing.isPending) return <Loader />
   if (existing.isError) return <Alert color="red" title={errorMessage(t, existing.error)} />
   if (existing.data.status !== 'draft') {
@@ -89,7 +104,13 @@ export function DeliveryNoteFormPage() {
   return <DeliveryNoteForm note={existing.data} />
 }
 
-function DeliveryNoteForm({ note }: { note: DeliveryNote | null }) {
+function DeliveryNoteForm({
+  note,
+  customer = null,
+}: {
+  note: DeliveryNote | null
+  customer?: Customer | null // for a new note: start with this customer picked
+}) {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -100,12 +121,14 @@ function DeliveryNoteForm({ note }: { note: DeliveryNote | null }) {
   const [idempotencyKey] = useState(() => crypto.randomUUID())
   // The customer picked from the list. Typing anything else clears it, and the
   // typed text is sent as a name instead (found or created by the backend).
-  const [picked, setPicked] = useState<CustomerSummary | null>(note?.customer ?? null)
+  const [picked, setPicked] = useState<CustomerSummary | null>(
+    note?.customer ?? (customer && { id: customer.id, code: customer.code, name: customer.name }),
+  )
   const [lastPrices, setLastPrices] = useState<Record<string, LastPrice>>({})
 
   const form = useForm<Values>({
     initialValues: {
-      customer: note?.customer.name ?? '',
+      customer: note?.customer.name ?? customer?.name ?? '',
       po_number: note?.po_number ?? '',
       delivery_date: note?.delivery_date ?? businessTodayIso(),
       delivery_location: note?.delivery_location ?? '',

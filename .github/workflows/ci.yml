@@ -40,6 +40,10 @@ jobs:
           cache: pip
           cache-dependency-path: backend/pyproject.toml
 
+      # WeasyPrint (delivery note PDFs) draws text with Pango, a system library.
+      - name: Install system libraries
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libpango-1.0-0 libpangoft2-1.0-0
+
       - name: Install
         run: pip install -e ".[dev]"
 

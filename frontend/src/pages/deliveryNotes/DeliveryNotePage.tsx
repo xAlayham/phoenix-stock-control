@@ -12,7 +12,7 @@ import {
   Title,
 } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
-import { IconArrowBack } from '@tabler/icons-react'
+import { IconArrowBack, IconPrinter } from '@tabler/icons-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -25,6 +25,7 @@ import {
   cancelDeliveryNote,
   confirmDeliveryNote,
   deleteDeliveryNote,
+  deliveryNotePdfUrl,
   getDeliveryNote,
 } from '../../api/deliveryNotes'
 import { errorMessage } from '../../api/errors'
@@ -173,6 +174,18 @@ function NoteView({ note }: { note: DeliveryNote }) {
           {isDraft && can('delivery_notes.confirm') && (
             <Button onClick={() => setDialog('confirm')} loading={confirm.isPending}>
               {t('deliveryNotes.page.actions.confirm')}
+            </Button>
+          )}
+          {!isDraft && (
+            <Button
+              variant="default"
+              component="a"
+              href={deliveryNotePdfUrl(note.id)}
+              target="_blank"
+              rel="noopener"
+              leftSection={<IconPrinter size={16} />}
+            >
+              {t('deliveryNotes.page.actions.print')}
             </Button>
           )}
           {isConfirmed && can('delivery_notes.cancel') && (

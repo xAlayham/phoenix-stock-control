@@ -327,3 +327,95 @@ def test_last_price_for_missing_customer_is_404(client, priced):
 
     assert response.status_code == 404
     assert response.json()["error"]["code"] == "customer_not_found"
+
+
+# Totals: what a customer has received
+
+
+def receive(client, item, quantity, unit_cost):
+    response = client.post(
+        f"/items/{item['id']}/receipts", json={"quantity": quantity, "unit_cost": unit_cost}
+    )
+    assert response.status_code == 201, response.text
+
+
+def deliver(client, customer, item, quantity, unit_price, delivery_date=None, confirm=True):
+    body = {
+        "customer_id": customer["id"],
+        "po_number": "PO",
+        "lines": [{"item_id": item["id"], "quantity": quantity, "unit_price": unit_price}],
+    }
+    if delivery_date:
+        body["delivery_date"] = delivery_date
+    note = client.post("/delivery-notes", json=body).json()
+    if confirm:
+        response = client.post(f"/delivery-notes/{note['id']}/confirm")
+        assert response.status_code == 200, response.text
+        note = response.json()
+    return note
+
+
+def totals(client, customer):
+    response = client.get(f"/customers/{customer['id']}/totals")
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+@pytest.fixture
+def cumin(create_item):
+    return create_item(code=7, name_en="Cumin")
+
+
+def test_totals_of_a_new_customer(client, create_customer):
+    assert totals(client, create_customer()) == {
+        "delivery_notes": 0,
+        "sales": "0.00",
+        "cost": "0.00",
+        "profit": "0.00",
+        "last_delivery_date": None,
+    }
+
+
+def test_totals_use_the_cost_at_each_delivery(client, create_customer, cumin):
+    customer = create_customer()
+    receive(client, cumin, "100", "10")
+    deliver(client, customer, cumin, "30", "14", "2026-11-02")  # sales 420, cost 30 x 10
+    receive(client, cumin, "50", "16")  # average now (70 x 10 + 50 x 16) / 120 = 12.50
+    deliver(client, customer, cumin, "20", "15", "2026-11-05")  # sales 300, cost 20 x 12.50
+    receive(client, cumin, "100", "50")  # later, dearer stock changes nothing above
+
+    assert totals(client, customer) == {
+        "delivery_notes": 2,
+        "sales": "720.00",
+        "cost": "550.00",
+        "profit": "170.00",
+        "last_delivery_date": "2026-11-05",
+    }
+
+
+def test_totals_leave_out_drafts_cancelled_notes_and_other_customers(
+    client, create_customer, cumin
+):
+    customer = create_customer()
+    other = create_customer(name="Zahra Foods")
+    receive(client, cumin, "100", "10")
+    deliver(client, customer, cumin, "10", "14", "2026-11-02")
+    deliver(client, customer, cumin, "10", "99", "2026-11-03", confirm=False)  # draft
+    cancelled = deliver(client, customer, cumin, "10", "88", "2026-11-04")
+    client.post(f"/delivery-notes/{cancelled['id']}/cancel", json={"reason": "refused"})
+    deliver(client, other, cumin, "10", "77", "2026-11-05")
+
+    assert totals(client, customer) == {
+        "delivery_notes": 1,
+        "sales": "140.00",
+        "cost": "100.00",
+        "profit": "40.00",
+        "last_delivery_date": "2026-11-02",
+    }
+
+
+def test_totals_for_a_missing_customer_is_404(client):
+    response = client.get("/customers/999999/totals")
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "customer_not_found"

@@ -1,4 +1,4 @@
-import { api } from './client'
+import { API_BASE, api } from './client'
 import type { Unit } from './items'
 
 export type DeliveryNoteStatus = 'draft' | 'confirmed' | 'cancelled'
@@ -58,15 +58,20 @@ export interface DeliveryNote {
 
 export const DELIVERY_NOTES_PAGE_SIZE = 50
 
-export const listDeliveryNotes = (params: {
+export interface DeliveryNoteFilters {
   status?: DeliveryNoteStatus
   customerId?: number
-  beforeId?: number
-}) =>
+  dateFrom?: string // YYYY-MM-DD, included
+  dateTo?: string // YYYY-MM-DD, included
+}
+
+export const listDeliveryNotes = (params: DeliveryNoteFilters & { beforeId?: number }) =>
   api<DeliveryNotePage>('/delivery-notes', {
     query: {
       status: params.status,
       customer_id: params.customerId,
+      date_from: params.dateFrom,
+      date_to: params.dateTo,
       limit: DELIVERY_NOTES_PAGE_SIZE,
       before_id: params.beforeId,
     },
@@ -130,3 +135,7 @@ export interface Shortage {
   requested: string
   available: string
 }
+
+/** The printed note (PDF), for confirmed and cancelled notes. A plain link,
+ * so the browser shows it with its own print and share buttons. */
+export const deliveryNotePdfUrl = (id: number) => `${API_BASE}/delivery-notes/${id}/pdf`

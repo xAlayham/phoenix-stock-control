@@ -305,6 +305,52 @@ def test_list_filters_by_status_and_customer(client, session, customer):
     assert client.get("/delivery-notes", params={"status": "lost"}).status_code == 422
 
 
+def test_list_filters_by_delivery_date(client, customer):
+    dated = {
+        day: create(client, customer_id=customer["id"], delivery_date=day).json()["id"]
+        for day in ("2026-10-31", "2026-11-01", "2026-11-15", "2026-11-30", "2026-12-01")
+    }
+
+    def days(**params):
+        response = client.get("/delivery-notes", params=params)
+        assert response.status_code == 200, response.text
+        found = {n["id"] for n in response.json()["items"]}
+        return sorted(day for day, note_id in dated.items() if note_id in found)
+
+    # Both ends included: November is the 1st to the 30th.
+    assert days(date_from="2026-11-01", date_to="2026-11-30") == [
+        "2026-11-01",
+        "2026-11-15",
+        "2026-11-30",
+    ]
+    assert days(date_from="2026-11-30") == ["2026-11-30", "2026-12-01"]
+    assert days(date_to="2026-10-31") == ["2026-10-31"]
+    assert days(date_from="2026-11-15", date_to="2026-11-15") == ["2026-11-15"]
+
+
+def test_list_date_filter_combines_with_the_others(client, session, customer):
+    other = client.post("/customers", json={"name": "Zahra Foods"}).json()
+    ours = create(client, customer_id=customer["id"], delivery_date="2026-11-10").json()
+    create(client, customer_id=other["id"], delivery_date="2026-11-10")
+    create(client, customer_id=customer["id"], delivery_date="2026-09-10")
+
+    response = client.get(
+        "/delivery-notes",
+        params={"customer_id": customer["id"], "date_from": "2026-11-01", "date_to": "2026-11-30"},
+    )
+
+    assert [n["id"] for n in response.json()["items"]] == [ours["id"]]
+
+
+def test_list_refuses_a_backwards_date_range(client):
+    response = client.get(
+        "/delivery-notes", params={"date_from": "2026-11-30", "date_to": "2026-11-01"}
+    )
+
+    assert response.status_code == 422
+    assert error_code(response) == "date_range_invalid"
+
+
 def test_list_is_paged(client, customer):
     ids = [create(client, customer_id=customer["id"]).json()["id"] for _ in range(5)]
 
