@@ -58,15 +58,20 @@ export interface DeliveryNote {
 
 export const DELIVERY_NOTES_PAGE_SIZE = 50
 
-export const listDeliveryNotes = (params: {
+export interface DeliveryNoteFilters {
   status?: DeliveryNoteStatus
   customerId?: number
-  beforeId?: number
-}) =>
+  dateFrom?: string // YYYY-MM-DD, included
+  dateTo?: string // YYYY-MM-DD, included
+}
+
+export const listDeliveryNotes = (params: DeliveryNoteFilters & { beforeId?: number }) =>
   api<DeliveryNotePage>('/delivery-notes', {
     query: {
       status: params.status,
       customer_id: params.customerId,
+      date_from: params.dateFrom,
+      date_to: params.dateTo,
       limit: DELIVERY_NOTES_PAGE_SIZE,
       before_id: params.beforeId,
     },

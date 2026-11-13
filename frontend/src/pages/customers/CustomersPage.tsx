@@ -1,6 +1,7 @@
 import {
   ActionIcon,
   Alert,
+  Anchor,
   Badge,
   Button,
   Group,
@@ -19,6 +20,7 @@ import { IconDots, IconPlus, IconSearch } from '@tabler/icons-react'
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 
 import {
   CUSTOMERS_PAGE_SIZE,
@@ -162,9 +164,9 @@ function CustomersTable({
               <Table.Tr key={customer.id} c={customer.is_active ? undefined : 'dimmed'}>
                 <Table.Td>{customer.code}</Table.Td>
                 <Table.Td>
-                  <Text size="sm" fw={500} dir="auto">
+                  <Anchor component={Link} to={`/customers/${customer.id}`} size="sm" fw={500} dir="auto">
                     {customer.name}
-                  </Text>
+                  </Anchor>
                   {customer.address && (
                     <Text size="xs" c="dimmed" dir="auto" lineClamp={1}>
                       {customer.address}

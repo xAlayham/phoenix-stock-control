@@ -34,6 +34,19 @@ export const listCustomers = (params: { q?: string; includeInactive?: boolean; o
     },
   })
 
+export const getCustomer = (id: number) => api<Customer>(`/customers/${id}`)
+
+/** Over the customer's confirmed delivery notes (drafts and cancelled ones don't count). */
+export interface CustomerTotals {
+  delivery_notes: number
+  sales: string // SAR
+  cost: string // what the delivered stock cost
+  profit: string
+  last_delivery_date: string | null
+}
+
+export const getCustomerTotals = (id: number) => api<CustomerTotals>(`/customers/${id}/totals`)
+
 export const createCustomer = (input: CustomerInput) =>
   api<Customer>('/customers', { method: 'POST', body: input })
 

@@ -1,51 +1,69 @@
 import {
-  ActionIcon,
   Alert,
-  Anchor,
   Button,
   Group,
   Loader,
-  Menu,
   SegmentedControl,
+  Select,
   Stack,
-  Table,
   Text,
+  TextInput,
   Title,
 } from '@mantine/core'
-import { notifications } from '@mantine/notifications'
-import { IconDots, IconPlus } from '@tabler/icons-react'
-import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useDebouncedValue } from '@mantine/hooks'
+import { IconPlus, IconX } from '@tabler/icons-react'
+import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 
-import {
-  type DeliveryNoteStatus,
-  type DeliveryNoteSummary,
-  deleteDeliveryNote,
-  listDeliveryNotes,
-} from '../../api/deliveryNotes'
+import { type Customer, getCustomer, listCustomers } from '../../api/customers'
+import { type DeliveryNoteFilters, type DeliveryNoteStatus } from '../../api/deliveryNotes'
 import { errorMessage } from '../../api/errors'
 import { useCan } from '../../auth/useMe'
-import { ConfirmModal } from '../../components/ConfirmModal'
-import { formatDate, formatMoney } from '../../format'
-import { StatusBadge } from './StatusBadge'
+import { NotesTable } from './NotesTable'
+import { useDeliveryNoteList } from './useDeliveryNoteList'
 
-type Filter = DeliveryNoteStatus | 'all'
+const STATUSES: DeliveryNoteStatus[] = ['draft', 'confirmed', 'cancelled']
+
+/**
+ * The filters live in the address (?status=&customer=&from=&to=), so going
+ * into a note and back keeps them, and a filtered list can be bookmarked.
+ */
+function useFilters() {
+  const [params, setParams] = useSearchParams()
+  const status = params.get('status')
+  const customer = Number(params.get('customer'))
+  const filters: DeliveryNoteFilters = {
+    status: STATUSES.includes(status as DeliveryNoteStatus)
+      ? (status as DeliveryNoteStatus)
+      : undefined,
+    customerId: Number.isInteger(customer) && customer > 0 ? customer : undefined,
+    dateFrom: params.get('from') || undefined,
+    dateTo: params.get('to') || undefined,
+  }
+  function set(name: 'status' | 'customer' | 'from' | 'to', value: string | undefined) {
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current)
+        if (value) next.set(name, value)
+        else next.delete(name)
+        return next
+      },
+      { replace: true }, // filtering isn't a new page for the back button
+    )
+  }
+  return { filters, set, clear: () => setParams({}, { replace: true }) }
+}
 
 export function DeliveryNotesPage() {
   const { t } = useTranslation()
   const can = useCan()
-  const [filter, setFilter] = useState<Filter>('all')
-  const status = filter === 'all' ? undefined : filter
-
-  const notes = useInfiniteQuery({
-    queryKey: ['delivery-notes', { status }],
-    queryFn: ({ pageParam }) => listDeliveryNotes({ status, beforeId: pageParam }),
-    initialPageParam: undefined as number | undefined,
-    getNextPageParam: (lastPage) => lastPage.next_before_id ?? undefined,
-  })
-  const rows = notes.data?.pages.flatMap((page) => page.items) ?? []
+  const { filters, set, clear } = useFilters()
+  const backwards =
+    filters.dateFrom !== undefined && filters.dateTo !== undefined && filters.dateFrom > filters.dateTo
+  const { notes, rows } = useDeliveryNoteList(filters, !backwards)
+  const filtered = Object.values(filters).some((value) => value !== undefined)
 
   return (
     <Stack>
@@ -60,17 +78,41 @@ export function DeliveryNotesPage() {
 
       <SegmentedControl
         style={{ alignSelf: 'flex-start' }}
-        value={filter}
-        onChange={(value) => setFilter(value as Filter)}
+        value={filters.status ?? 'all'}
+        onChange={(value) => set('status', value === 'all' ? undefined : value)}
         data={[
           { value: 'all', label: t('deliveryNotes.filter.all') },
-          { value: 'draft', label: t('deliveryNotes.statuses.draft') },
-          { value: 'confirmed', label: t('deliveryNotes.statuses.confirmed') },
-          { value: 'cancelled', label: t('deliveryNotes.statuses.cancelled') },
+          ...STATUSES.map((status) => ({ value: status, label: t(`deliveryNotes.statuses.${status}`) })),
         ]}
       />
+      <Group align="flex-end" gap="sm">
+        <CustomerFilter
+          value={filters.customerId}
+          onChange={(id) => set('customer', id === undefined ? undefined : String(id))}
+        />
+        <TextInput
+          type="date"
+          label={t('deliveryNotes.filter.from')}
+          value={filters.dateFrom ?? ''}
+          onChange={(event) => set('from', event.currentTarget.value)}
+          w={160}
+        />
+        <TextInput
+          type="date"
+          label={t('deliveryNotes.filter.to')}
+          value={filters.dateTo ?? ''}
+          onChange={(event) => set('to', event.currentTarget.value)}
+          error={backwards ? t('deliveryNotes.filter.backwards') : undefined}
+          w={160}
+        />
+        {filtered && (
+          <Button variant="subtle" leftSection={<IconX size={14} />} onClick={clear}>
+            {t('deliveryNotes.filter.clear')}
+          </Button>
+        )}
+      </Group>
 
-      {notes.isPending ? (
+      {backwards ? null : notes.isPending ? (
         <Loader />
       ) : notes.isError ? (
         <Alert color="red" title={errorMessage(t, notes.error)}>
@@ -79,7 +121,7 @@ export function DeliveryNotesPage() {
           </Button>
         </Alert>
       ) : rows.length === 0 ? (
-        <Text c="dimmed">{status ? t('deliveryNotes.noMatches') : t('deliveryNotes.empty')}</Text>
+        <Text c="dimmed">{filtered ? t('deliveryNotes.noMatches') : t('deliveryNotes.empty')}</Text>
       ) : (
         <>
           <NotesTable notes={rows} />
@@ -99,103 +141,48 @@ export function DeliveryNotesPage() {
   )
 }
 
-function NotesTable({ notes }: { notes: DeliveryNoteSummary[] }) {
-  const { t, i18n } = useTranslation()
-  const can = useCan()
-  const queryClient = useQueryClient()
-  const [deleting, setDeleting] = useState<DeliveryNoteSummary | null>(null)
+const customerLabel = (customer: Pick<Customer, 'code' | 'name'>) =>
+  `${customer.code} · ${customer.name}`
 
-  const remove = useMutation({
-    mutationFn: (note: DeliveryNoteSummary) => deleteDeliveryNote(note.id),
-    onSuccess: () => {
-      setDeleting(null)
-      void queryClient.invalidateQueries({ queryKey: ['delivery-notes'] })
-      notifications.show({ message: t('deliveryNotes.deleted') })
-    },
-    onError: (error) => notifications.show({ color: 'red', message: errorMessage(t, error) }),
+/** Pick one customer (inactive ones too: their old notes still count), searched on the server. */
+function CustomerFilter({
+  value,
+  onChange,
+}: {
+  value: number | undefined
+  onChange: (id: number | undefined) => void
+}) {
+  const { t } = useTranslation()
+  const [search, setSearch] = useState('')
+  const [debounced] = useDebouncedValue(search.trim(), 300)
+  const results = useQuery({
+    // Not the customers page's key: that one holds pages of results, this a plain list.
+    queryKey: ['customers', { q: debounced, showInactive: true }, 'options'],
+    queryFn: () => listCustomers({ q: debounced, includeInactive: true }),
   })
+  // The chosen customer may not be among the results (e.g. after a reload).
+  const chosen = useQuery({
+    queryKey: ['customers', value],
+    queryFn: () => getCustomer(value as number),
+    enabled: value !== undefined,
+  })
+  const options = new Map<string, string>()
+  if (chosen.data) options.set(String(chosen.data.id), customerLabel(chosen.data))
+  for (const customer of results.data ?? []) options.set(String(customer.id), customerLabel(customer))
 
   return (
-    <>
-      <Table.ScrollContainer minWidth={720}>
-        <Table highlightOnHover>
-          <Table.Thead>
-            <Table.Tr>
-              <Table.Th>{t('deliveryNotes.columns.number')}</Table.Th>
-              <Table.Th>{t('deliveryNotes.columns.date')}</Table.Th>
-              <Table.Th>{t('deliveryNotes.columns.customer')}</Table.Th>
-              <Table.Th>{t('deliveryNotes.columns.po')}</Table.Th>
-              <Table.Th ta="end">{t('deliveryNotes.columns.lines')}</Table.Th>
-              <Table.Th ta="end">{t('deliveryNotes.columns.total')}</Table.Th>
-              <Table.Th>{t('deliveryNotes.columns.status')}</Table.Th>
-              <Table.Th aria-label={t('common.actions')} />
-            </Table.Tr>
-          </Table.Thead>
-          <Table.Tbody>
-            {notes.map((note) => (
-              <Table.Tr key={note.id} c={note.status === 'cancelled' ? 'dimmed' : undefined}>
-                <Table.Td fw={500}>
-                  <Anchor
-                    component={Link}
-                    to={`/delivery-notes/${note.id}`}
-                    size="sm"
-                    c={note.number === null ? 'dimmed' : undefined}
-                  >
-                    {note.number ?? t('deliveryNotes.draft')}
-                  </Anchor>
-                </Table.Td>
-                <Table.Td style={{ whiteSpace: 'nowrap' }}>
-                  {formatDate(note.delivery_date, i18n.language)}
-                </Table.Td>
-                <Table.Td dir="auto">{note.customer_name}</Table.Td>
-                <Table.Td dir="ltr">{note.po_number}</Table.Td>
-                <Table.Td ta="end">{note.line_count}</Table.Td>
-                <Table.Td ta="end">{formatMoney(note.total)}</Table.Td>
-                <Table.Td>
-                  <StatusBadge status={note.status} />
-                </Table.Td>
-                <Table.Td>
-                  {note.status === 'draft' && can('delivery_notes.edit') && (
-                    <Menu position="bottom-end">
-                      <Menu.Target>
-                        <ActionIcon
-                          variant="subtle"
-                          color="gray"
-                          aria-label={`${t('common.actions')} ${note.po_number}`}
-                        >
-                          <IconDots size={16} />
-                        </ActionIcon>
-                      </Menu.Target>
-                      <Menu.Dropdown>
-                        <Menu.Item component={Link} to={`/delivery-notes/${note.id}/edit`}>
-                          {t('common.edit')}
-                        </Menu.Item>
-                        <Menu.Item color="red" onClick={() => setDeleting(note)}>
-                          {t('common.delete')}
-                        </Menu.Item>
-                      </Menu.Dropdown>
-                    </Menu>
-                  )}
-                </Table.Td>
-              </Table.Tr>
-            ))}
-          </Table.Tbody>
-        </Table>
-      </Table.ScrollContainer>
-
-      <ConfirmModal
-        opened={deleting !== null}
-        title={t('deliveryNotes.confirmDelete.title')}
-        message={
-          deleting
-            ? t('deliveryNotes.confirmDelete.body', { customer: deleting.customer_name, po: deleting.po_number })
-            : ''
-        }
-        confirmLabel={t('common.delete')}
-        loading={remove.isPending}
-        onConfirm={() => deleting && remove.mutate(deleting)}
-        onCancel={() => setDeleting(null)}
-      />
-    </>
+    <Select
+      label={t('deliveryNotes.filter.customer')}
+      placeholder={t('deliveryNotes.filter.anyCustomer')}
+      searchable
+      clearable
+      data={[...options].map(([id, label]) => ({ value: id, label }))}
+      value={value === undefined ? null : String(value)}
+      onChange={(id) => onChange(id ? Number(id) : undefined)}
+      searchValue={search}
+      onSearchChange={setSearch}
+      nothingFoundMessage={t('customers.noMatches')}
+      w={260}
+    />
   )
 }

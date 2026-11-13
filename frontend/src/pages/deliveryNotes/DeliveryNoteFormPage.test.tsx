@@ -398,3 +398,31 @@ describe('from the delivery notes list', () => {
     expect(screen.queryByRole('button', { name: /^Actions/ })).not.toBeInTheDocument()
   })
 })
+
+describe('starting a delivery note from a customer', () => {
+  it('starts with that customer picked', async () => {
+    const { calls } = backend({ 'GET /customers/:id': [200, AL_NOOR] })
+    renderApp(`/delivery-notes/new?customer=${AL_NOOR.id}`)
+    await screen.findByRole('heading', { name: 'New delivery note' })
+
+    expect(screen.getByRole('combobox', { name: /^Customer/ })).toHaveValue('Al Noor Trading')
+
+    await userEvent.type(screen.getByRole('textbox', { name: /PO number/ }), 'PO-1001')
+    await chooseItem(1, /Fava beans/)
+    await userEvent.type(field(1, /Quantity/), '10')
+    expect(field(1, /Unit price/)).toHaveValue('7.5') // the last price works: they're picked
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(posts(calls)).toHaveLength(1))
+    expect(posts(calls)[0].body).toMatchObject({ customer_id: AL_NOOR.id })
+    expect(posts(calls)[0].body).not.toHaveProperty('customer_name')
+  })
+
+  it('starts empty for an inactive customer, who can no longer be picked', async () => {
+    backend({ 'GET /customers/:id': [200, customer({ is_active: false })] })
+    renderApp('/delivery-notes/new?customer=1')
+    await screen.findByRole('heading', { name: 'New delivery note' })
+
+    expect(screen.getByRole('combobox', { name: /^Customer/ })).toHaveValue('')
+  })
+})

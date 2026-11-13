@@ -194,12 +194,30 @@
       "email": "Email"
     }
   },
+  "customer": {
+    "notFound": "This customer doesn't exist.",
+    "history": "Delivery history",
+    "noDeliveries": "No delivery notes for this customer yet.",
+    "totals": {
+      "deliveries": "Deliveries",
+      "sales": "Sales",
+      "profit": "Profit",
+      "lastDelivery": "Last delivery",
+      "note": "Confirmed delivery notes only; drafts and cancelled notes don't count."
+    }
+  },
   "deliveryNotes": {
     "empty": "No delivery notes yet.",
-    "noMatches": "No delivery notes with this status.",
+    "noMatches": "No delivery notes match these filters.",
     "draft": "Draft",
     "filter": {
-      "all": "All"
+      "all": "All",
+      "customer": "Customer",
+      "anyCustomer": "Any customer",
+      "from": "From",
+      "to": "To",
+      "backwards": "Before the start date",
+      "clear": "Clear filters"
     },
     "statuses": {
       "draft": "Draft",
