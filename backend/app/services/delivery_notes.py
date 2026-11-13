@@ -267,6 +267,48 @@ def note_total(note: DeliveryNote) -> Decimal:
     return sum((line_total(line) for line in note.lines), Decimal("0"))
 
 
+@dataclass(frozen=True)
+class CustomerTotals:
+    delivery_notes: int
+    sales: Decimal  # exact, not rounded
+    cost: Decimal
+    last_delivery_date: date | None
+
+
+def customer_totals(session: Session, customer_id: int) -> CustomerTotals:
+    """What a customer has received, over their confirmed notes.
+
+    Cancelled notes don't count (their stock came back), nor do drafts. The
+    cost is what the stock cost when each note was confirmed, as recorded on
+    the ledger, so later purchases at other prices don't change it.
+    """
+    confirmed = (
+        DeliveryNote.customer_id == customer_id,
+        DeliveryNote.status == DeliveryNoteStatus.CONFIRMED,
+    )
+    count, last_date = session.execute(
+        select(func.count(), func.max(DeliveryNote.delivery_date)).where(*confirmed)
+    ).one()
+    sales = session.scalar(
+        select(func.sum(DeliveryNoteLine.quantity * DeliveryNoteLine.unit_price))
+        .join(DeliveryNote, DeliveryNoteLine.delivery_note_id == DeliveryNote.id)
+        .where(*confirmed)
+    )
+    # Delivery entries take stock out, so their values are negative.
+    delivered_value = session.scalar(
+        select(func.sum(StockLedgerEntry.value))
+        .join(DeliveryNoteLine, StockLedgerEntry.delivery_note_line_id == DeliveryNoteLine.id)
+        .join(DeliveryNote, DeliveryNoteLine.delivery_note_id == DeliveryNote.id)
+        .where(*confirmed, StockLedgerEntry.entry_type == EntryType.DELIVERY)
+    )
+    return CustomerTotals(
+        delivery_notes=count,
+        sales=sales or Decimal("0"),
+        cost=-(delivered_value or Decimal("0")),
+        last_delivery_date=last_date,
+    )
+
+
 def _lock_note(session: Session, note_id: int) -> DeliveryNote:
     """Lock the note row: a second confirmation of the same note waits here, then
     finds it already confirmed."""

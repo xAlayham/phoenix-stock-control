@@ -1,4 +1,5 @@
 import logging
+from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Annotated, Literal
 
@@ -123,11 +124,24 @@ def list_delivery_notes(
         Literal["draft", "confirmed", "cancelled"] | None, Query(alias="status")
     ] = None,
     customer_id: int | None = None,
+    date_from: date | None = None,
+    date_to: date | None = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     before_id: int | None = None,
 ) -> DeliveryNotePage:
-    """Newest first. Filter by status and/or customer; page with `before_id`."""
+    """Newest first. Filter by status, customer and delivery date (`date_from`
+    and `date_to` both included); page with `before_id`."""
+    if date_from is not None and date_to is not None and date_from > date_to:
+        raise AppError(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "date_range_invalid",
+            "date_from is after date_to",
+        )
     stmt = select(DeliveryNote).order_by(DeliveryNote.id.desc()).limit(limit + 1)
+    if date_from is not None:
+        stmt = stmt.where(DeliveryNote.delivery_date >= date_from)
+    if date_to is not None:
+        stmt = stmt.where(DeliveryNote.delivery_date <= date_to)
     if status_ is not None:
         stmt = stmt.where(DeliveryNote.status == status_)
     if customer_id is not None:

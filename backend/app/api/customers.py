@@ -1,3 +1,4 @@
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Annotated
 
 from fastapi import APIRouter, Query, status
@@ -8,8 +9,15 @@ from app.api.deps import CurrentUserDep, SessionDep, require
 from app.errors import AppError
 from app.models import Customer, DeliveryNote, DeliveryNoteLine, DeliveryNoteStatus
 from app.permissions import PermissionCode
-from app.schemas.customers import CustomerCreate, CustomerRead, CustomerUpdate, LastPriceRead
+from app.schemas.customers import (
+    CustomerCreate,
+    CustomerRead,
+    CustomerTotalsRead,
+    CustomerUpdate,
+    LastPriceRead,
+)
 from app.services import audit
+from app.services import delivery_notes as notes
 
 router = APIRouter(prefix="/customers", tags=["customers"])
 
@@ -72,6 +80,25 @@ def create_customer(payload: CustomerCreate, session: SessionDep, user: CurrentU
 @router.get("/{customer_id}", response_model=CustomerRead)
 def get_customer(customer_id: int, session: SessionDep) -> Customer:
     return _get_customer_or_404(session, customer_id)
+
+
+@router.get("/{customer_id}/totals", response_model=CustomerTotalsRead)
+def get_customer_totals(customer_id: int, session: SessionDep) -> CustomerTotalsRead:
+    """Deliveries, sales, cost and profit over the customer's confirmed notes."""
+    _get_customer_or_404(session, customer_id)
+    totals = notes.customer_totals(session, customer_id)
+
+    def sar(value: Decimal) -> Decimal:
+        return value.quantize(Decimal("0.01"), ROUND_HALF_UP)
+
+    return CustomerTotalsRead(
+        delivery_notes=totals.delivery_notes,
+        sales=sar(totals.sales),
+        cost=sar(totals.cost),
+        # From the exact figures, rounded once, like a note's profit.
+        profit=sar(totals.sales - totals.cost),
+        last_delivery_date=totals.last_delivery_date,
+    )
 
 
 @router.patch(
