@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 
 import { setLanguage } from '../../i18n'
-import { deliveryNote, noteLine, noteSummary } from '../../test/fixtures'
+import { deliveryNote, me, noteLine, noteSummary } from '../../test/fixtures'
 import { type ApiCall, apiError, mockApi } from '../../test/mockApi'
 import { renderApp } from '../../test/render'
 
@@ -290,5 +290,42 @@ describe('deleting a draft from its page', () => {
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/delivery-notes'))
     expect(calls.some((call) => call.method === 'DELETE')).toBe(true)
+  })
+})
+
+describe('printing a delivery note', () => {
+  it('links a confirmed note to its PDF, opening in a new tab', async () => {
+    mockApi({ 'GET /delivery-notes/:id': [200, CONFIRMED] })
+    renderApp('/delivery-notes/7')
+
+    const print = await screen.findByRole('link', { name: 'Print' })
+
+    expect(print).toHaveAttribute('href', `/api/delivery-notes/${CONFIRMED.id}/pdf`)
+    expect(print).toHaveAttribute('target', '_blank')
+  })
+
+  it('can reprint a cancelled note', async () => {
+    mockApi({ 'GET /delivery-notes/:id': [200, CANCELLED] })
+    renderApp('/delivery-notes/7')
+
+    expect(await screen.findByRole('link', { name: 'Print' })).toBeInTheDocument()
+  })
+
+  it('has nothing to print for a draft', async () => {
+    mockApi({ 'GET /delivery-notes/:id': [200, DRAFT] })
+    renderApp('/delivery-notes/7')
+
+    await screen.findByRole('heading', { name: 'Draft delivery note' })
+    expect(screen.queryByRole('link', { name: 'Print' })).not.toBeInTheDocument()
+  })
+
+  it('is there for someone who may not change anything', async () => {
+    mockApi({
+      'GET /auth/me': [200, me({ permissions: [] })],
+      'GET /delivery-notes/:id': [200, CONFIRMED],
+    })
+    renderApp('/delivery-notes/7')
+
+    expect(await screen.findByRole('link', { name: 'Print' })).toBeInTheDocument()
   })
 })

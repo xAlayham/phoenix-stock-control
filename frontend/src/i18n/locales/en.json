@@ -276,7 +276,8 @@
       },
       "actions": {
         "confirm": "Confirm delivery",
-        "cancel": "Cancel delivery note"
+        "cancel": "Cancel delivery note",
+        "print": "Print"
       },
       "confirmDialog": {
         "title": "Confirm this delivery note?",

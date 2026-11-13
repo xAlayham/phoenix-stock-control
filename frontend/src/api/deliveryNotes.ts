@@ -1,4 +1,4 @@
-import { api } from './client'
+import { API_BASE, api } from './client'
 import type { Unit } from './items'
 
 export type DeliveryNoteStatus = 'draft' | 'confirmed' | 'cancelled'
@@ -130,3 +130,7 @@ export interface Shortage {
   requested: string
   available: string
 }
+
+/** The printed note (PDF), for confirmed and cancelled notes. A plain link,
+ * so the browser shows it with its own print and share buttons. */
+export const deliveryNotePdfUrl = (id: number) => `${API_BASE}/delivery-notes/${id}/pdf`
