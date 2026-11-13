@@ -37,6 +37,7 @@ import {
 } from '../../api/deliveryNotes'
 import { errorMessage, fieldErrors } from '../../api/errors'
 import { listItems } from '../../api/items'
+import { isolate } from '../../bidi'
 import { businessTodayIso, formatDate, formatMoney, formatQuantity } from '../../format'
 
 export const MAX_LINES = 8 // the client's paper template has room for 8 items
@@ -258,7 +259,7 @@ function DeliveryNoteForm({
           <Autocomplete
             label={t('deliveryNotes.fields.customer')}
             placeholder={t('deliveryNotes.fields.customerPlaceholder')}
-            description={isNewCustomer ? t('deliveryNotes.fields.newCustomer', { name: typed }) : undefined}
+            description={isNewCustomer ? t('deliveryNotes.fields.newCustomer', { name: isolate(typed) }) : undefined}
             dir="auto"
             required
             data={suggestions.map(({ value }) => value)}

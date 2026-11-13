@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 
+import { isolate } from '../../bidi'
 import { setLanguage } from '../../i18n'
 import { item, UNITS } from '../../test/fixtures'
 import { apiError, mockApi } from '../../test/mockApi'
@@ -279,7 +280,7 @@ describe('deactivating an item', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Actions 1' }))
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Deactivate' }))
     const confirm = within(await screen.findByRole('dialog', { name: 'Deactivate item 1?' }))
-    expect(confirm.getByText(/Fava beans will be hidden/)).toBeInTheDocument()
+    expect(confirm.getByText(`${isolate('Fava beans')} will be hidden`, { exact: false })).toBeInTheDocument()
     await userEvent.click(confirm.getByRole('button', { name: 'Deactivate' }))
 
     await waitFor(() =>

@@ -1,4 +1,4 @@
-import { Button, Menu } from '@mantine/core'
+import { ActionIcon, Button, Menu } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
 import { IconChevronDown, IconKey, IconLogout, IconUser } from '@tabler/icons-react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
@@ -11,7 +11,8 @@ import { errorMessage } from '../api/errors'
 import { ChangePasswordModal } from './ChangePasswordModal'
 import { ME_KEY, useMe } from './useMe'
 
-export function UserMenu() {
+/** compact: just an icon (on phones), still named after the user for screen readers. */
+export function UserMenu({ compact = false }: { compact?: boolean }) {
   const { t } = useTranslation()
   const { data: me } = useMe()
   const navigate = useNavigate()
@@ -34,17 +35,24 @@ export function UserMenu() {
     <>
       <Menu position="bottom-end">
         <Menu.Target>
-          <Button
-            variant="subtle"
-            color="gray"
-            size="compact-sm"
-            leftSection={<IconUser size={16} />}
-            rightSection={<IconChevronDown size={14} />}
-          >
-            {me.display_name}
-          </Button>
+          {compact ? (
+            <ActionIcon variant="subtle" color="gray" size="lg" aria-label={me.display_name}>
+              <IconUser size={20} />
+            </ActionIcon>
+          ) : (
+            <Button
+              variant="subtle"
+              color="gray"
+              size="compact-sm"
+              leftSection={<IconUser size={16} />}
+              rightSection={<IconChevronDown size={14} />}
+            >
+              {me.display_name}
+            </Button>
+          )}
         </Menu.Target>
         <Menu.Dropdown>
+          {compact && <Menu.Label>{me.display_name}</Menu.Label>}
           <Menu.Item leftSection={<IconKey size={16} />} onClick={() => setChanging(true)}>
             {t('password.title')}
           </Menu.Item>

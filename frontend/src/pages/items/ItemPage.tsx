@@ -23,6 +23,8 @@ import { errorMessage } from '../../api/errors'
 import { type ItemWithStock, getItem } from '../../api/items'
 import { type Movement, listMovements } from '../../api/stock'
 import { useCan } from '../../auth/useMe'
+import { Ltr } from '../../components/Ltr'
+
 import { formatCost, formatDate, formatMoney, formatQuantity } from '../../format'
 import { type MovementKind, StockMovementModal } from './StockMovementModal'
 
@@ -193,14 +195,16 @@ function MovementsTable({ movements, unit }: { movements: Movement[]; unit: stri
                   {formatDate(movement.occurred_on, i18n.language)}
                 </Table.Td>
                 <Table.Td>{t(`item.types.${movement.entry_type}`)}</Table.Td>
-                {/* dir="ltr" keeps the sign on the left of the number in Arabic too */}
-                <Table.Td ta="end" c={incoming ? 'green.8' : 'red.8'} dir="ltr">
-                  {incoming ? '+' : ''}
-                  {formatQuantity(movement.quantity)}
+                {/* Ltr keeps the sign on the left of the number in Arabic too */}
+                <Table.Td ta="end" c={incoming ? 'green.8' : 'red.8'}>
+                  <Ltr>
+                    {incoming ? '+' : ''}
+                    {formatQuantity(movement.quantity)}
+                  </Ltr>
                 </Table.Td>
                 <Table.Td ta="end">{formatCost(movement.unit_cost)}</Table.Td>
-                <Table.Td ta="end" dir="ltr">
-                  {formatMoney(movement.value)}
+                <Table.Td ta="end">
+                  <Ltr>{formatMoney(movement.value)}</Ltr>
                 </Table.Td>
                 <Table.Td ta="end" fw={500}>
                   {formatQuantity(movement.balance_quantity)} {unit}

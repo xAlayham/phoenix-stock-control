@@ -1,9 +1,10 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { mockApi } from '../test/mockApi'
 import { renderApp } from '../test/render'
+import { PHONE_QUERY } from './AppLayout'
 
 describe('app shell', () => {
   beforeEach(() => {
@@ -58,5 +59,41 @@ describe('app shell', () => {
 
     expect(await screen.findByRole('link', { name: 'Items' })).toBeInTheDocument()
     expect(document.documentElement.dir).toBe('ltr')
+  })
+})
+
+describe('app shell on a phone', () => {
+  beforeEach(() => {
+    mockApi({ 'GET /items': [200, []] })
+    // jsdom has no screen size: say yes to the phone media query only.
+    const real = window.matchMedia
+    vi.spyOn(window, 'matchMedia').mockImplementation((query: string) => ({
+      ...real(query),
+      matches: query === PHONE_QUERY,
+    }))
+  })
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('keeps the header to one line: the language switch moves into the menu', async () => {
+    renderApp('/items')
+    await screen.findByRole('heading', { name: 'Items' })
+
+    const header = within(screen.getByRole('banner'))
+    expect(header.queryByText('العربية')).not.toBeInTheDocument()
+    expect(within(screen.getByRole('navigation')).getByText('العربية')).toBeInTheDocument()
+  })
+
+  it('shows the user as an icon, still named, with the name inside the menu', async () => {
+    renderApp('/items')
+    await screen.findByRole('heading', { name: 'Items' })
+
+    const user = within(screen.getByRole('banner')).getByRole('button', { name: 'Abu Khalid' })
+    expect(user).not.toHaveTextContent('Abu Khalid')
+
+    await userEvent.click(user)
+    expect(await screen.findByRole('menuitem', { name: 'Log out' })).toBeInTheDocument()
+    expect(screen.getByText('Abu Khalid')).toBeInTheDocument()
   })
 })

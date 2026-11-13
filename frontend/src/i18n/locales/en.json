@@ -1,7 +1,8 @@
 {
   "app": {
     "title": "Phoenix Stock Control",
-    "language": "Language"
+    "language": "Language",
+    "menu": "Menu"
   },
   "nav": {
     "items": "Items",

@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 
+import { isolate } from '../../bidi'
 import { setLanguage } from '../../i18n'
 import { deliveryNote, me, noteLine, noteSummary } from '../../test/fixtures'
 import { type ApiCall, apiError, mockApi } from '../../test/mockApi'
@@ -78,7 +79,7 @@ describe('viewing a delivery note', () => {
     renderApp('/delivery-notes/7')
 
     expect(
-      await screen.findByText('Cancelled on 10 Nov 2026: Customer refused the goods'),
+      await screen.findByText(`Cancelled on 10 Nov 2026: ${isolate('Customer refused the goods')}`),
     ).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Cancel delivery note|Confirm/ })).not.toBeInTheDocument()
   })
@@ -247,7 +248,7 @@ describe('cancelling', () => {
     await userEvent.type(dialog.getByRole('textbox', { name: /Reason/ }), '  Customer refused the goods ')
     await userEvent.click(dialog.getByRole('button', { name: 'Cancel delivery note' }))
 
-    expect(await screen.findByText(/Cancelled on .*: Customer refused the goods/)).toBeInTheDocument()
+    expect(await screen.findByText(isolate('Customer refused the goods'), { exact: false })).toBeInTheDocument()
     expect(posts(calls)[0].body).toEqual({ reason: 'Customer refused the goods' })
     expect(posts(calls)[0].headers['Idempotency-Key']).toMatch(/^[0-9a-f-]{36}$/)
   })
@@ -327,5 +328,21 @@ describe('printing a delivery note', () => {
     renderApp('/delivery-notes/7')
 
     expect(await screen.findByRole('link', { name: 'Print' })).toBeInTheDocument()
+  })
+})
+
+describe('a delivery note in Arabic', () => {
+  it('keeps a PO number left-to-right without moving it away from its label', async () => {
+    mockApi({ 'GET /delivery-notes/:id': [200, CONFIRMED] })
+    await setLanguage('ar')
+    renderApp('/delivery-notes/7')
+
+    const po = await screen.findByText('PO-77')
+
+    // The text reads left to right, but the line it sits on follows the page
+    // (right-aligned in Arabic), like the label above it.
+    expect(po).toHaveAttribute('dir', 'ltr')
+    expect(po.tagName).toBe('SPAN')
+    expect(po.parentElement).not.toHaveAttribute('dir')
   })
 })

@@ -9,7 +9,10 @@ import { Link } from 'react-router'
 import { type DeliveryNoteSummary, deleteDeliveryNote } from '../../api/deliveryNotes'
 import { errorMessage } from '../../api/errors'
 import { useCan } from '../../auth/useMe'
+import { isolate } from '../../bidi'
 import { ConfirmModal } from '../../components/ConfirmModal'
+import { Ltr } from '../../components/Ltr'
+
 import { formatDate, formatMoney } from '../../format'
 import { StatusBadge } from './StatusBadge'
 
@@ -75,7 +78,9 @@ export function NotesTable({
                     </Anchor>
                   </Table.Td>
                 )}
-                <Table.Td dir="ltr">{note.po_number}</Table.Td>
+                <Table.Td>
+                  <Ltr>{note.po_number}</Ltr>
+                </Table.Td>
                 <Table.Td ta="end">{note.line_count}</Table.Td>
                 <Table.Td ta="end">{formatMoney(note.total)}</Table.Td>
                 <Table.Td>
@@ -115,7 +120,10 @@ export function NotesTable({
         title={t('deliveryNotes.confirmDelete.title')}
         message={
           deleting
-            ? t('deliveryNotes.confirmDelete.body', { customer: deleting.customer_name, po: deleting.po_number })
+            ? t('deliveryNotes.confirmDelete.body', {
+                customer: isolate(deleting.customer_name),
+                po: isolate(deleting.po_number),
+              })
             : ''
         }
         confirmLabel={t('common.delete')}

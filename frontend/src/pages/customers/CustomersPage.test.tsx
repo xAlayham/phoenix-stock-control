@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 
+import { isolate } from '../../bidi'
 import { customer } from '../../test/fixtures'
 import { apiError, mockApi } from '../../test/mockApi'
 import { renderApp } from '../../test/render'
@@ -215,7 +216,7 @@ describe('deactivating a customer', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Actions 1' }))
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Deactivate' }))
     const confirm = within(await screen.findByRole('dialog', { name: 'Deactivate customer 1?' }))
-    expect(confirm.getByText(/Al Noor Trading will be hidden/)).toBeInTheDocument()
+    expect(confirm.getByText(`${isolate('Al Noor Trading')} will be hidden`, { exact: false })).toBeInTheDocument()
     await userEvent.click(confirm.getByRole('button', { name: 'Deactivate' }))
 
     await waitFor(() =>
