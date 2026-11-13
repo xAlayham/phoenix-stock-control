@@ -4,7 +4,7 @@ Stock control web app for Phoenix Arabia: items, customers, stock ledger, delive
 
 ## Run locally
 
-Needs Docker and Python 3.12.
+Needs Docker, Python 3.12 and Pango (for PDFs; on Ubuntu `sudo apt install libpango-1.0-0 libpangoft2-1.0-0`, usually already there).
 
 ```bash
 # Start Postgres (dev database "phoenix" and test database "phoenix_test", on port 5433)
@@ -34,6 +34,10 @@ python -m app.users list
 ```
 
 Every change, login and failed login is recorded in the activity log (`GET /audit-log`, or Activity log in the app), which can't be edited or deleted.
+
+### Printing delivery notes
+
+`GET /delivery-notes/{id}/pdf` (the Print button) prints a confirmed note onto the client's own blank delivery note PDF. That file is the client's and is **not in the repository**: put it at `docs/Delivery Note.pdf` (the default), or set `DELIVERY_NOTE_TEMPLATE` to its path. The positions of the boxes are in `backend/app/pdf/delivery_note.py`; if the template's layout changes, they need measuring again. The tests print on a generated stand-in page.
 
 ## Frontend
 

@@ -1,4 +1,8 @@
+from pathlib import Path
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 class Settings(BaseSettings):
@@ -13,6 +17,10 @@ class Settings(BaseSettings):
     environment: str = "development"
     # "Today" for stock movements is the date in the business's timezone, not the server's.
     business_timezone: str = "Asia/Riyadh"
+    # The client's blank delivery note (their logo and layout). Not in the repository:
+    # by default the copy in docs/ on a developer's machine; on a server, set
+    # DELIVERY_NOTE_TEMPLATE to where it was copied.
+    delivery_note_template: Path = REPO_ROOT / "docs" / "Delivery Note.pdf"
 
 
 settings = Settings()

@@ -1,3 +1,4 @@
+import logging
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Annotated, Literal
 
@@ -8,8 +9,10 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import CurrentUserDep, SessionDep, require
 from app.api.idempotency import IdempotencyKey, fingerprint, run_idempotent
+from app.config import settings
 from app.errors import AppError
 from app.models import DeliveryNote, DeliveryNoteStatus
+from app.pdf import delivery_note as printed
 from app.permissions import PermissionCode
 from app.schemas.delivery_notes import (
     CancelRequest,
@@ -26,6 +29,7 @@ from app.services import audit
 from app.services import delivery_notes as service
 
 router = APIRouter(prefix="/delivery-notes", tags=["delivery notes"])
+logger = logging.getLogger(__name__)
 
 SAR = Decimal("0.01")
 
@@ -198,6 +202,43 @@ def create_delivery_note(
 @router.get("/{note_id}", response_model=DeliveryNoteRead)
 def get_delivery_note(note_id: int, session: SessionDep) -> DeliveryNoteRead:
     return _read(session, service.get_note_or_404(session, note_id))
+
+
+@router.get(
+    "/{note_id}/pdf",
+    response_class=Response,
+    responses={200: {"content": {"application/pdf": {}}, "description": "The printed note"}},
+)
+def print_delivery_note(note_id: int, session: SessionDep) -> Response:
+    """The note on the company's template, without prices, ready to print.
+    Confirmed and cancelled notes only (a cancelled one is stamped as such)."""
+    note = service.get_note_or_404(session, note_id)
+    if note.status == DeliveryNoteStatus.DRAFT:
+        raise AppError(
+            status.HTTP_409_CONFLICT,
+            "delivery_note_not_confirmed",
+            "Only confirmed notes can be printed",
+        )
+    try:
+        pdf = printed.render(note, settings.delivery_note_template)
+    except printed.TemplateError as error:
+        # The details (a server path) go to the server's log, not to the browser.
+        logger.error("Can't print delivery notes: %s", error)
+        raise AppError(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "pdf_template_unavailable",
+            "The delivery note template isn't set up on the server",
+        ) from error
+    return Response(
+        pdf,
+        media_type="application/pdf",
+        headers={
+            # "inline": the browser shows it (and its print button) instead of downloading.
+            "Content-Disposition": f'inline; filename="delivery-note-{note.number}.pdf"',
+            # It changes if the note is cancelled; always fetch it fresh.
+            "Cache-Control": "no-store",
+        },
+    )
 
 
 @router.patch(
