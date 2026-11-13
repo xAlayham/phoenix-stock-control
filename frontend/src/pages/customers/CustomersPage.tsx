@@ -30,7 +30,10 @@ import {
 } from '../../api/customers'
 import { errorMessage } from '../../api/errors'
 import { useCan } from '../../auth/useMe'
+import { isolate } from '../../bidi'
 import { ConfirmModal } from '../../components/ConfirmModal'
+import { Ltr } from '../../components/Ltr'
+
 import { CustomerFormModal } from './CustomerFormModal'
 
 export function CustomersPage() {
@@ -168,16 +171,20 @@ function CustomersTable({
                     {customer.name}
                   </Anchor>
                   {customer.address && (
-                    <Text size="xs" c="dimmed" dir="auto" lineClamp={1}>
-                      {customer.address}
+                    <Text size="xs" c="dimmed" lineClamp={1}>
+                      <bdi>{customer.address}</bdi>
                     </Text>
                   )}
                 </Table.Td>
-                <Table.Td dir="auto">{customer.contact_person}</Table.Td>
-                <Table.Td dir="ltr" style={{ whiteSpace: 'nowrap' }}>
-                  {customer.phone}
+                <Table.Td>
+                  <bdi>{customer.contact_person}</bdi>
                 </Table.Td>
-                <Table.Td dir="ltr">{customer.email}</Table.Td>
+                <Table.Td style={{ whiteSpace: 'nowrap' }}>
+                  <Ltr>{customer.phone}</Ltr>
+                </Table.Td>
+                <Table.Td>
+                  <Ltr>{customer.email}</Ltr>
+                </Table.Td>
                 <Table.Td>
                   {!customer.is_active && (
                     <Badge color="gray" size="sm">
@@ -219,7 +226,7 @@ function CustomersTable({
       <ConfirmModal
         opened={confirming !== null}
         title={t('customers.confirmDeactivate.title', { code: confirming?.code })}
-        message={confirming ? t('customers.confirmDeactivate.body', { name: confirming.name }) : ''}
+        message={confirming ? t('customers.confirmDeactivate.body', { name: isolate(confirming.name) }) : ''}
         confirmLabel={t('common.deactivate')}
         loading={toggleActive.isPending}
         onConfirm={() => confirming && toggleActive.mutate(confirming)}

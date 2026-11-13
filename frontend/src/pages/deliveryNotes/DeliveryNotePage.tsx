@@ -30,7 +30,10 @@ import {
 } from '../../api/deliveryNotes'
 import { errorMessage } from '../../api/errors'
 import { useCan } from '../../auth/useMe'
+import { isolate } from '../../bidi'
 import { ConfirmModal } from '../../components/ConfirmModal'
+import { Ltr } from '../../components/Ltr'
+
 import { businessTodayIso, formatCost, formatDate, formatMoney, formatQuantity } from '../../format'
 import { CancelNoteModal } from './CancelNoteModal'
 import { StatusBadge } from './StatusBadge'
@@ -201,7 +204,7 @@ function NoteView({ note }: { note: DeliveryNote }) {
           {t('deliveryNotes.page.cancelledNote', {
             // The day it was cancelled, in Riyadh (the timestamp is UTC).
             date: formatDate(businessTodayIso(new Date(note.cancelled_at)), i18n.language),
-            reason: note.cancellation_reason,
+            reason: isolate(note.cancellation_reason ?? ''),
           })}
         </Alert>
       )}
@@ -266,8 +269,8 @@ function NoteView({ note }: { note: DeliveryNote }) {
                   <Table.Td ta="end">{formatMoney(line.line_total)}</Table.Td>
                   {showCosts && <Table.Td ta="end">{formatMoney(line.cost ?? '0')}</Table.Td>}
                   {showCosts && (
-                    <Table.Td ta="end" dir="ltr" c={Number(line.profit) < 0 ? 'red.8' : undefined}>
-                      {formatMoney(line.profit ?? '0')}
+                    <Table.Td ta="end" c={Number(line.profit) < 0 ? 'red.8' : undefined}>
+                      <Ltr>{formatMoney(line.profit ?? '0')}</Ltr>
                     </Table.Td>
                   )}
                 </Table.Tr>
@@ -297,8 +300,8 @@ function NoteView({ note }: { note: DeliveryNote }) {
         opened={dialog === 'delete'}
         title={t('deliveryNotes.confirmDelete.title')}
         message={t('deliveryNotes.confirmDelete.body', {
-          customer: note.customer_name,
-          po: note.po_number,
+          customer: isolate(note.customer_name),
+          po: isolate(note.po_number),
         })}
         confirmLabel={t('common.delete')}
         loading={remove.isPending}
@@ -323,7 +326,7 @@ function Detail({ label, value, ltr }: { label: string; value: string; ltr?: boo
       <Text size="xs" c="dimmed">
         {label}
       </Text>
-      <Text dir={ltr ? 'ltr' : 'auto'}>{value}</Text>
+      <Text>{ltr ? <Ltr>{value}</Ltr> : <bdi>{value}</bdi>}</Text>
     </div>
   )
 }
@@ -335,8 +338,9 @@ function Total({ label, value }: { label: string; value: string | null }) {
       <Text size="xs" c="dimmed" ta="end">
         {label}
       </Text>
-      <Text fw={600} dir="ltr">
-        {formatMoney(value ?? '0')} {t('item.sar')}
+      <Text fw={600} ta="end">
+        {/* One piece, so a negative profit keeps its minus sign in front in Arabic. */}
+        <Ltr>{`${formatMoney(value ?? '0')} ${t('item.sar')}`}</Ltr>
       </Text>
     </div>
   )

@@ -107,9 +107,10 @@ function ActivityTable({ entries }: { entries: AuditEntry[] }) {
       <Table>
         <Table.Thead>
           <Table.Tr>
+            {/* What happened comes second, so a phone shows it without scrolling. */}
             <Table.Th>{t("activity.columns.when")}</Table.Th>
-            <Table.Th>{t("activity.columns.who")}</Table.Th>
             <Table.Th>{t("activity.columns.what")}</Table.Th>
+            <Table.Th>{t("activity.columns.who")}</Table.Th>
             <Table.Th>{t("activity.columns.record")}</Table.Th>
             <Table.Th>{t("activity.columns.details")}</Table.Th>
           </Table.Tr>
@@ -120,13 +121,13 @@ function ActivityTable({ entries }: { entries: AuditEntry[] }) {
               <Table.Td style={{ whiteSpace: "nowrap" }}>
                 {formatDateTime(entry.occurred_at, i18n.language)}
               </Table.Td>
-              <Table.Td dir="auto">
-                {entry.actor?.display_name ?? t("activity.system")}
-              </Table.Td>
               <Table.Td>
                 {t(`activity.actions.${entry.action.replace(".", "_")}`, {
                   defaultValue: entry.action,
                 })}
+              </Table.Td>
+              <Table.Td>
+                <bdi>{entry.actor?.display_name ?? t("activity.system")}</bdi>
               </Table.Td>
               <Table.Td style={{ whiteSpace: "nowrap" }}>
                 <RecordLink entry={entry} />
@@ -208,13 +209,8 @@ function Details({ entry }: { entry: AuditEntry }) {
   return (
     <Stack gap={0}>
       {lines.map((line) => (
-        <Text
-          key={line}
-          size="xs"
-          dir="auto"
-          style={{ wordBreak: "break-word" }}
-        >
-          {line}
+        <Text key={line} size="xs" style={{ wordBreak: "break-word" }}>
+          <bdi>{line}</bdi>
         </Text>
       ))}
     </Stack>

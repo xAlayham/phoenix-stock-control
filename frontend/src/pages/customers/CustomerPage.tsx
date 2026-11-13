@@ -21,6 +21,8 @@ import { ApiError } from '../../api/client'
 import { type Customer, getCustomer, getCustomerTotals } from '../../api/customers'
 import { errorMessage } from '../../api/errors'
 import { useCan } from '../../auth/useMe'
+import { Ltr } from '../../components/Ltr'
+
 import { formatDate, formatMoney } from '../../format'
 import { NotesTable } from '../deliveryNotes/NotesTable'
 import { useDeliveryNoteList } from '../deliveryNotes/useDeliveryNoteList'
@@ -62,8 +64,8 @@ export function CustomerPage() {
 
       <Group justify="space-between" align="flex-start">
         <Group gap="xs">
-          <Title order={2} dir="auto">
-            {data.code} · {data.name}
+          <Title order={2}>
+            {data.code} · <bdi>{data.name}</bdi>
           </Title>
           {!data.is_active && <Badge color="gray">{t('common.inactive')}</Badge>}
         </Group>
@@ -112,8 +114,8 @@ function Details({ customer }: { customer: Customer }) {
             <Text size="xs" c="dimmed">
               {row.label}
             </Text>
-            <Text dir={row.ltr ? 'ltr' : 'auto'} style={{ whiteSpace: 'pre-line' }}>
-              {row.value || '—'}
+            <Text style={{ whiteSpace: 'pre-line' }}>
+              {!row.value ? '—' : row.ltr ? <Ltr>{row.value}</Ltr> : <bdi>{row.value}</bdi>}
             </Text>
           </div>
         ))}

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 
 import type { DeliveryNote } from '../../api/deliveryNotes'
+import { isolate } from '../../bidi'
 import { businessTodayIso } from '../../format'
 import { customer, item, noteSummary } from '../../test/fixtures'
 import { type ApiCall, apiError, mockApi } from '../../test/mockApi'
@@ -97,7 +98,7 @@ describe('creating a delivery note', () => {
 
     await userEvent.type(screen.getByRole('combobox', { name: /^Customer/ }), 'Madina Market')
     expect(
-      await screen.findByText('A new customer named "Madina Market" will be created.'),
+      await screen.findByText(`A new customer named "${isolate('Madina Market')}" will be created.`),
     ).toBeInTheDocument()
     await userEvent.type(screen.getByRole('textbox', { name: /PO number/ }), 'PO-1')
     await chooseItem(1, /Cumin/)

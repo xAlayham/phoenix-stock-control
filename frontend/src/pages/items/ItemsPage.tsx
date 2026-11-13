@@ -24,6 +24,7 @@ import { Link } from 'react-router'
 
 import { errorMessage } from '../../api/errors'
 import { useCan } from '../../auth/useMe'
+import { isolate } from '../../bidi'
 import { ConfirmModal } from '../../components/ConfirmModal'
 import { type Item, type ItemWithStock, listItems, setItemActive } from '../../api/items'
 import { formatCost, formatQuantity } from '../../format'
@@ -211,7 +212,7 @@ function ItemsTable({
         message={
           confirming
             ? t('items.confirmDeactivate.body', {
-                name: arabic ? confirming.name_ar : confirming.name_en,
+                name: isolate(arabic ? confirming.name_ar : confirming.name_en),
               })
             : ''
         }
