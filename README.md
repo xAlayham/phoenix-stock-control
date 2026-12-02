@@ -1,76 +1,56 @@
 # Phoenix Arabia Stock Control
 
-Stock control web app for Phoenix Arabia: items, customers, stock ledger, delivery notes, reports.
+Stock control for a food-trading business in Saudi Arabia: stock, customers, delivery notes and profit, in Arabic and English, on desktop and phone. In active development, going live soon.
 
-## Run locally
+## Features
 
-Needs Docker, Python 3.12 and Pango (for PDFs; on Ubuntu `sudo apt install libpango-1.0-0 libpangoft2-1.0-0`, usually already there).
+- **Append-only stock ledger** with weighted average cost; past profit never changes.
+- **No overselling** under concurrent confirmations, using row locks, proven by tests.
+- **Gapless delivery note numbers** from a locked counter, not a sequence.
+- **Idempotent confirm and cancel**, so a double tap never deducts twice.
+- **Arabic PDFs** printed onto the company's own template.
+- **Login, permissions and an append-only activity log.**
+
+## Screenshots
+
+![Items with low-stock alerts](docs/screenshots/items-en.png)
+
+![A confirmed delivery note in Arabic, with cost and profit](docs/screenshots/note-ar.png)
+
+<img src="docs/screenshots/customer-ar-phone.png" alt="A customer's page on a phone" width="300">
+
+## Delivery note PDF
+
+Confirmed notes print onto the company's own bilingual template: the app draws only the filled-in text (Arabic shaped and right to left, long names shrunk to fit) and lays it over the original PDF, so the branding stays exact. No prices are printed. The template itself isn't in this repository; below, a sample note is printed onto a plain stand-in form with the same layout.
+
+![A sample delivery note printed onto a stand-in form](docs/screenshots/delivery-note-pdf.png)
+
+## Stack
+
+FastAPI, SQLAlchemy, PostgreSQL, Alembic, React, TypeScript, Mantine, WeasyPrint, Docker, GitHub Actions. About 640 tests (pytest, Vitest).
+
+## How to run
+
+Needs Docker, Python 3.12 and Node 24.
 
 ```bash
-# Start Postgres (dev database "phoenix" and test database "phoenix_test", on port 5433)
 docker compose up -d
 
 cd backend
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"
-
-alembic upgrade head          # apply migrations to the dev database
-python -m app.seed            # optional: sample data and a dev admin (admin / phoenix-dev-password)
-uvicorn app.main:app --reload # http://localhost:8000/docs
+alembic upgrade head
+python -m app.seed
+uvicorn app.main:app --reload
 ```
-
-`python -m app.seed --reset` wipes items, stock, customers and users and seeds again. It refuses to run when `ENVIRONMENT=production`.
-
-Every endpoint except `/health` and `/auth/login` needs a login. In `/docs`, call `POST /auth/login` first; the browser keeps the session cookie.
-
-Users are managed from the command line (there is no sign-up page). This works in production too:
-
-```bash
-python -m app.users create ali --name "Ali"   # asks for the password; role admin by default
-python -m app.users set-password ali          # also logs ali out everywhere
-python -m app.users deactivate ali            # ends ali's sessions at once
-python -m app.users list
-```
-
-Every change, login and failed login is recorded in the activity log (`GET /audit-log`, or Activity log in the app), which can't be edited or deleted.
-
-### Printing delivery notes
-
-`GET /delivery-notes/{id}/pdf` (the Print button) prints a confirmed note onto the client's own blank delivery note PDF. That file is the client's and is **not in the repository**: put it at `docs/Delivery Note.pdf` (the default), or set `DELIVERY_NOTE_TEMPLATE` to its path. The positions of the boxes are in `backend/app/pdf/delivery_note.py`; if the template's layout changes, they need measuring again. The tests print on a generated stand-in page.
-
-## Frontend
-
-Needs Node 24. Run the backend first (above), then:
 
 ```bash
 cd frontend
 npm install
-npm run dev                   # http://localhost:5173
+npm run dev
 ```
 
-The dev server forwards `/api/...` to the backend on port 8000.
+Open http://localhost:5173 and log in as `admin` / `phoenix-dev-password`.
 
-```bash
-npm test                      # unit and component tests
-npm run lint && npm run typecheck
-```
-
-## Tests and lint
-
-```bash
-cd backend
-pytest
-ruff check . && ruff format --check .
-```
-
-Tests run against `phoenix_test`. Each test runs in a transaction that is rolled back, so tests never see each other's data.
-
-## Migrations
-
-```bash
-cd backend
-alembic revision --autogenerate -m "add items"   # after changing models
-alembic upgrade head
-alembic downgrade -1
-```
+Tests: `pytest` in `backend`, `npm test` in `frontend`. Printing needs the company's template PDF at `docs/Delivery Note.pdf` (or set `DELIVERY_NOTE_TEMPLATE`).
